@@ -77,7 +77,12 @@ export function marginText(ex, cls){
   return plain(cls.raw_margin, 3) + unit;
 }
 
-/* The rows that add up to the margin, in the order they are added. */
+/* The unit a contribution is in, as the table header and the legend name it. */
+export const unitOf = ex => ex.kind === "regression" ? (ex.units || "") : ex.kind === "binary" ? "log odds" : "class score";
+
+/* The rows that add up to the margin, in the order they are added. Each term carries `bar`: its
+   share of the largest term, signed, for a small bar in the table; the base is where the sum
+   starts, not a push, so it has none. */
 export function accounting(ex, cls){
   const rows = [
     {key: "base", label: "Base value", value: cls.base},
@@ -86,8 +91,10 @@ export function accounting(ex, cls){
     {key: "absent", label: "Absent / unmapped fingerprint terms", value: cls.absent.total},
   ];
   const sum = rows.reduce((s, r) => s + r.value, 0);
-  return {rows: rows.map(r => Object.assign({text: r.key === "base" ? plain(r.value) : signed(r.value)}, r)),
-          total: sum, totalText: plain(sum), margin: cls.raw_margin, tolerance: ex.tolerance};
+  const top = Math.max(0, ...rows.filter(r => r.key !== "base").map(r => Math.abs(r.value)));
+  return {rows: rows.map(r => Object.assign({text: r.key === "base" ? plain(r.value) : signed(r.value),
+            bar: r.key === "base" || !top ? null : r.value / top}, r)),
+          total: sum, totalText: plain(sum), margin: cls.raw_margin, tolerance: ex.tolerance, unit: unitOf(ex)};
 }
 
 export const fragmentRows = cls => (cls.fragments || []).map(f => ({
@@ -114,7 +121,7 @@ export function allocationFlags(cls){
 /* The legend of the atom map: a gradient from the scale's own stops, zero in the middle. */
 export function legend(ex, cls){
   const s = cls.atom_scale, c = s.colors;
-  const unit = ex.kind === "regression" ? (ex.units || "") : ex.kind === "binary" ? "log odds" : "class score";
+  const unit = unitOf(ex);
   return {
     gradient: "linear-gradient(to right," + c.negative + "," + c.zero + "," + c.positive + ")",
     min: signed(-s.max_abs), mid: "0", max: signed(s.max_abs), unit,
@@ -141,4 +148,24 @@ export function errorText(err){
   if (s === 400) return "The server refused this request: " + m;
   if (s === 503) return "This server cannot explain predictions: " + m;
   return "Could not explain this prediction: " + m;
+}
+
+/* ---------------- stepping through the page, and remembering ---------------- */
+
+/* Where a row is among the rows of the page, and the rows either side of it. */
+export function position(rows, rowId){
+  const list = rows || [], i = list.findIndex(r => r.row_id === rowId);
+  if (i < 0) return {i: -1, n: list.length, prev: null, next: null};
+  return {i, n: list.length, prev: i > 0 ? list[i - 1] : null, next: i < list.length - 1 ? list[i + 1] : null};
+}
+
+/* One explanation is for one dataset, row and model; the page keeps the last few so that
+   stepping back to a ligand shows what was asked already. */
+export const cacheKey = t => t.dataset + "|" + t.row + "|" + t.experiment;
+
+export function remember(cache, key, value, limit = 40){
+  cache.delete(key);
+  cache.set(key, value);
+  while (cache.size > limit) cache.delete(cache.keys().next().value);
+  return cache;
 }

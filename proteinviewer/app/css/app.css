@@ -538,15 +538,44 @@ button.info[aria-expanded=true]{background:var(--accent); border-color:var(--acc
 .mdetail h4.eyebrow{margin:10px 0 3px}
 
 /* ---- explanations: the model's attributions for the selected ligand (features/explain.js) ---- */
-.mexplain{flex:none; width:380px; overflow:auto; padding:9px 11px; border-left:1px solid var(--line); font-size:12px}
+.mexplain{flex:none; width:260px; overflow:auto; padding:9px 11px; border-left:1px solid var(--line); font-size:12px; scrollbar-width:thin}
 .mexplain h3{font:600 13px/1.3 "IBM Plex Sans Condensed",sans-serif; margin:0 0 4px}
-.mexplain h4{margin:10px 0 3px}
 .mexplain .exmap{display:block; width:100%; margin:6px 0}
-.mexplain .exmap svg{width:100%; height:auto}
+.mexplain .exmap svg{width:100%; height:auto; max-height:100%}
+.mexplain .exmap:not(.idx) path.note{display:none}   /* RDKit draws the atom numbers as paths of class "note" */
 .mexplain .exlegend{height:10px; border:1px solid var(--line); border-radius:2px}
 .mexplain .exticks{display:flex; justify-content:space-between; color:var(--muted)}
 .mexplain table{border-collapse:collapse; width:100%; margin:4px 0}
 .mexplain th{text-align:left; font-weight:500; color:var(--muted); padding:2px 6px 2px 0; vertical-align:top}
 .mexplain td{padding:2px 0; text-align:right}
 .mexplain tr.total th,.mexplain tr.total td{border-top:1px solid var(--line); color:var(--ink); font-weight:600}
-.mexplain .exwarn{color:var(--muted)}
+.mexplain .exwarn{color:var(--muted); margin:0 0 6px}
+.mexplain .tip{margin:4px 0}
+/* The inspector view: the explanation takes the place of the cards and the detail. */
+.mbody.inspecting .mscroll,.mbody.inspecting .mdetail{display:none}
+.mbody.inspecting .mexplain{flex:1; width:auto; min-width:0; border-left:0; display:flex; flex-direction:column; overflow:hidden; padding:8px 12px}
+.mexplain .ihd{display:flex; align-items:center; justify-content:space-between; gap:6px 12px; flex-wrap:wrap; margin-bottom:4px}
+.mexplain .ihd h3{margin:0}
+.mexplain .ibtns{display:flex; gap:6px}
+.mexplain .iask{max-width:46ch}
+.mexplain .ibody{flex:1; min-height:0; display:grid; grid-template-columns:minmax(260px,5fr) minmax(300px,6fr); gap:6px 18px}
+.mexplain .icol{min-height:0; min-width:0; overflow:auto; scrollbar-width:thin}
+.mexplain .ipred{margin:0 0 2px; font-size:13px; font-weight:600}
+.mexplain .chk{display:flex; gap:6px; align-items:center; margin-top:6px}
+.mexplain .acct th:first-child{color:var(--ink)}
+.mexplain .acct thead th{font-family:"IBM Plex Mono",monospace; font-size:10px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); border-bottom:1px solid var(--line)}
+.mexplain .acct thead th:not(:first-child){text-align:right}
+.mexplain .acct thead th:nth-child(2){text-transform:none; letter-spacing:0}
+.mexplain .acct td:nth-child(2){padding-right:10px; white-space:nowrap}
+.mexplain .acct td.bar,.mexplain .acct th.bar{width:36%; text-align:right}
+.mexplain .track{position:relative; display:block; height:11px}
+.mexplain .track .mid{position:absolute; left:50%; top:-1px; bottom:-1px; width:1px; background:var(--line-2)}
+.mexplain .track .fill{position:absolute; top:1px; bottom:1px; border-radius:1px}
+.mexplain details{border-top:1px solid var(--line); margin-top:6px; padding-top:3px}
+.mexplain summary{cursor:pointer; font-weight:500; color:var(--ink-2)}
+@media (max-width:900px){
+  .mexplain,.mbody.inspecting .mexplain{width:auto; border-left:0; border-top:1px solid var(--line)}
+  .mbody.inspecting .mexplain{overflow:visible}
+  .mexplain .ibody{grid-template-columns:minmax(0,1fr)}
+  .mexplain .icol{overflow:visible}
+}

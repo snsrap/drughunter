@@ -196,15 +196,47 @@ await page.waitForSelector("#ex-panel .exmap svg", { timeout: 60000 });
 const ex = await tc("#ex-panel");
 check("one request, for the one row, the open dataset and the chosen model",
   explains().length === 1 && Object.keys(explains()[0].body).sort().join() === "dataset_id,experiment_id,row_id" && explains()[0].body.dataset_id === B);
+check("the explanation takes the place of the cards", await page.locator("#mol-scroll").isHidden() && await page.locator("#ex-panel").isVisible());
 check("it states the units, the margin accounting, fragments, descriptors and the absent-bit bucket",
   ["pKi", "Base value", "Atom terms", "Whole-molecule descriptors", "Absent / unmapped fingerprint terms", "= Raw margin", "Fragments", "Strongest atoms"].every(t => ex.includes(t)), ex.slice(0, 300));
 check("it says these are model attributions, and names the scaffold status without claiming reliability",
   ex.includes("model attributions, not a mechanism or an SAR claim") && /scaffold/i.test(ex) && ex.includes("not a validated applicability domain"));
 check("the legend is a zero-centred scale", (await page.locator("#ex-panel .exlegend").count()) === 1 && (await tc("#ex-panel .exticks")).includes("0 pKi"));
+const fit = await page.evaluate(() => {
+  const inside = el => { const r = el.getBoundingClientRect(), box = el.closest(".icol").getBoundingClientRect();
+    return r.top >= box.top - 1 && r.bottom <= box.bottom + 1 && r.bottom <= innerHeight && r.height > 5; };
+  return { map: inside(document.querySelector("#ex-panel .exmap svg")), legend: inside(document.querySelector("#ex-panel .exlegend")),
+           table: inside(document.querySelector("#ex-panel table.acct")), sum: inside(document.querySelector("#ex-panel tr.total")) };
+});
+check("the atom map, its legend and the whole accounting, sum line included, are in view at 1400x900 without scrolling", fit.map && fit.legend && fit.table && fit.sum, JSON.stringify(fit));
+check("the accounting names its unit in the header and draws a bar for each push", (await tc("#ex-panel table.acct thead")).includes("pKi") && (await page.locator("#ex-panel .acct .fill").count()) === 3);
+check("atom numbers are off until asked for",
+  (await page.locator("#ex-panel .exmap path.note").first().evaluate(e => getComputedStyle(e).display)) === "none");
+await page.check("#ex-idx");
+check("and a tick box shows them", (await page.locator("#ex-panel .exmap path.note").first().evaluate(e => getComputedStyle(e).display)) !== "none");
+await page.uncheck("#ex-idx");
+check("fragments, descriptors and strongest atoms open on demand", (await page.locator("#ex-panel details[open]").count()) === 0);
+check("the allocation note is behind an info control", await page.locator("#ex-note").isHidden());
 await shot("explain", "#ex-panel");
-await page.locator("#mol-grid .mcard").nth(1).click();
-await page.waitForFunction(() => !document.querySelector("#ex-panel .exmap"));
-check("selecting another ligand clears the explanation", await page.locator("#ex-go").isVisible());
+const first = (await tc("#ex-panel .ihd .aside")).trim();
+await page.click("#ex-next");
+check("Next moves to the adjacent ligand and shows no explanation for it, only the way to ask",
+  (await tc("#ex-panel .ihd .aside")).includes("2 of 25") && await page.locator("#ex-go").isVisible() && (await page.locator("#ex-panel .exmap").count()) === 0, first);
+check("Previous is off at the first ligand of the page", (await page.locator("#ex-prev").isEnabled()) === true);
+await page.click("#ex-prev");
+await page.waitForSelector("#ex-panel .exmap svg");
+check("going back restores that ligand's explanation without asking again", explains().length === 1 && (await tc("#ex-panel .ihd .aside")).trim() === first);
+check("Previous is off on the first ligand", await page.locator("#ex-prev").isDisabled());
+await page.click("#ex-next");
+await page.click("#ex-go");
+await page.waitForSelector("#ex-panel .exmap svg");
+check("the second ligand costs a request of its own", explains().length === 2 && explains()[1].body.row_id !== explains()[0].body.row_id);
+await page.click("#ex-close");
+check("closing brings the cards back, on the ligand last explained", await page.locator("#mol-scroll").isVisible() &&
+  (await page.locator(".mcard[aria-pressed=true]").count()) === 1);
+await page.locator("#mol-grid .mcard").first().click();
+check("selecting a ligand outside the inspector shows its explanation on request, not by itself",
+  await page.locator("#ex-go").isVisible() && (await tc("#ex-go")).includes("Show the explanation") && (await page.locator("#ex-panel .exmap").count()) === 0 && explains().length === 2);
 
 console.log("a model that is deleted");
 const exp = (await api("/api/experiments")).experiments[0];
