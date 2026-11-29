@@ -25,6 +25,7 @@ let models = {status: "idle", items: [], error: ""};   /* idle | loading | ready
 let choice = "";
 let timer = null;
 let notice = null;                    /* {text, err}: what happened to the last removal or read */
+let showNote = false, showSets = false;   /* the long note and the kept sets are behind buttons */
 
 const info = err => ({message: err && err.message, status: err && err.status, stale: err instanceof api.StaleServerError});
 const dsId = () => state.dataset.ready ? state.dataset.ready.dataset_id : null;
@@ -204,10 +205,17 @@ export function render(st){
   $("pr-cancel").disabled = !!view.cancelling;
   $("pr-cancel").textContent = view.cancelling ? "Cancelling…" : "Cancel";
   $("pr-note").textContent = P.SCOPE_NOTE;
+  $("pr-note").hidden = !showNote;
+  $("pr-info").setAttribute("aria-expanded", showNote);
   $("pr-status").setAttribute("aria-busy", view.kind === "starting" || !!view.progress);
   setHTML($("pr-status"), status(view));
 
   const sets = P.setRows(ds.predictions);
+  const tog = $("pr-sets-tog");
+  tog.hidden = !sets.length;
+  tog.textContent = sets.length + (sets.length === 1 ? " prediction set kept" : " prediction sets kept") + (showSets ? " ▴" : " ▾");
+  tog.setAttribute("aria-expanded", showSets);
+  $("pr-sets").hidden = !sets.length || !showSets;
   setHTML($("pr-sets"), sets.length
     ? "<h3 class='eyebrow'>Predictions kept with this dataset</h3><ul class='psets'>" + sets.map(s =>
         "<li><span class='pname'>" + esc(s.name) + " <span class='aside'>(" + esc(s.id.slice(0, 8)) + ")</span></span>" +
@@ -247,6 +255,8 @@ export function bind(){
   $("pr-model").onchange = ev => { choice = ev.target.value; commit(); };
   $("pr-form").onsubmit = ev => { ev.preventDefault(); begin(); };
   $("pr-cancel").onclick = cancel;
+  $("pr-info").onclick = () => { showNote = !showNote; commit(); };
+  $("pr-sets-tog").onclick = () => { showSets = !showSets; commit(); };
   $("pr-refresh").onclick = loadModels;
   $("pr-status").onclick = ev => {
     if (ev.target.closest("#pr-resume")){ task = P.resume(task); settle(); }

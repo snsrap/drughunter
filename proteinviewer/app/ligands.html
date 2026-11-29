@@ -141,7 +141,9 @@
                 aria-label="Collapse the ligand panel">&#9662;</button>
         <span class="eyebrow">Ligands</span>
         <span class="eyebrow" id="mol-n"></span>
+        <button class="lnk" type="button" id="mol-below">Summary, training and registry &darr;</button>
         <span class="sp">
+          <button class="btn" type="button" id="mol-f-tog" aria-expanded="false" aria-controls="mol-filter">Filter</button>
           <label class="chk">Sort
             <select id="mol-sort-key" aria-label="Sort by"></select></label>
           <button class="btn" type="button" id="mol-sort-dir" aria-label="Sort direction"></button>
@@ -158,20 +160,24 @@
           <button class="btn solid" type="submit" id="pr-go">Predict entire dataset</button>
           <button class="btn" type="button" id="pr-cancel" hidden>Cancel</button>
           <button class="btn" type="button" id="pr-refresh" aria-label="Reload the list of models">&#8635;</button>
+          <button class="info" type="button" id="pr-info" aria-expanded="false" aria-controls="pr-note"
+                  aria-label="What predicting the entire dataset means">i</button>
+          <button class="lnk" type="button" id="pr-sets-tog" aria-expanded="false" aria-controls="pr-sets" hidden></button>
         </form>
         <p class="pdbq-msg" id="pr-reason" aria-live="polite"></p>
-        <p class="snote" id="pr-note"></p>
+        <p class="snote" id="pr-note" hidden></p>
         <div class="tstat" id="pr-status" aria-live="polite" aria-busy="false"></div>
-        <div id="pr-sets"></div>
+        <div id="pr-sets" hidden></div>
         <p class="pdbq-msg" id="pr-notice" aria-live="polite"></p>
       </div>
-      <div class="mfilter" id="mol-filter">
+      <div class="mfilter" id="mol-filter" hidden>
         <select id="mol-f-key" aria-label="Filter column"></select>
         <select id="mol-f-op" aria-label="Filter operator"></select>
         <input type="text" id="mol-f-val" aria-label="Filter value" autocomplete="off" spellcheck="false">
         <button class="btn" type="button" id="mol-f-add">Add filter</button>
-        <span class="chips" id="mol-chips"></span>
       </div>
+      <!-- Active filters stay in view when the filter row is closed. -->
+      <div class="chips mchips" id="mol-chips" hidden></div>
       <div class="pdbq-msg" id="mol-msg" aria-live="polite"></div>
       <div class="mbody" id="mol-body">
         <div class="mscroll" id="mol-scroll">
