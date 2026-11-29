@@ -42,6 +42,7 @@ from .schemas import (
     ExperimentQuery,
     ExperimentRegisterRequest,
     ExperimentUpdateRequest,
+    ExplainRequest,
     GenerateRequest,
     JobQuery,
     PocketRequest,
@@ -315,6 +316,10 @@ class LigandTools(Protocol):
 
     def prediction_outcome(self, returncode: int | None, stdout: str, stderr: str) -> dict: ...
 
+    def explanation_unavailable(self) -> str | None: ...
+
+    def explain(self, run_dir: str, smiles: str) -> dict: ...
+
 
 class Trainer(Protocol):
     """Training jobs on ready datasets: the registry in training.py."""
@@ -377,12 +382,15 @@ class ViewerService:
         experiments: ExperimentStore | None = None,
         experiments_error: str = "",
         predictions: Any = None,
+        explanations: Any = None,
     ):
         self.version = version
         self.training = training
         # Background jobs applying a registered model to a dataset (predictions.py); None
         # when there is no registry or no dataset directory to work with.
         self.predictions = predictions
+        # Attributions for one inspected row, cached (explanations.py); None without a registry.
+        self.explanations = explanations
         # None when the registry could not be opened; then the experiment routes
         # answer 503 with ``experiments_error`` and nothing else is affected.
         self.experiments = experiments
@@ -1061,6 +1069,8 @@ class ViewerService:
             report = self._clean(store.delete(req.experiment_id), store)
         log.info("experiment %s: delete %s", req.experiment_id, report["state"])
         if report["complete"]:
+            if self.explanations is not None:
+                self.explanations.invalidate(req.experiment_id)
             return report
         if report["leases"] and report["row"] == "retained" and report["artifact_dir"] == "skipped":
             raise DeleteIncomplete(
@@ -1201,6 +1211,16 @@ class ViewerService:
             req.dataset_id,
         )
         return out
+
+    def explain_row(self, req: ExplainRequest) -> dict:
+        """The model's attributions for one row of a dataset: computed for that row only,
+        and kept. Never part of a bulk prediction.
+        """
+        if self.explanations is None:
+            raise Conflict("explanations are not available on this server")
+        self._store().get(req.dataset_id)
+        with self._guarded(self._registry()):
+            return self.explanations.explain(req.dataset_id, req.row_id, req.experiment_id)
 
     def prediction_status(self, q: PredictionQuery) -> dict:
         return self._predictor().progress(q.job_id)

@@ -75,6 +75,9 @@ async function loadModels(){
 
 const options = () => P.selectorOptions(models.items, true);
 
+/* The model chosen in the selector, for the inspector's explanation: its id and option. */
+export const chosen = () => ({id: choice, option: options().find(o => o.id === choice) || null});
+
 /* ---------------- the job ---------------- */
 
 async function begin(){

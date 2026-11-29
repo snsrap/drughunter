@@ -38,6 +38,7 @@ __all__ = [
     "ExperimentRegisterRequest",
     "ExperimentQuery",
     "ExperimentIdRequest",
+    "ExplainRequest",
     "ExperimentUpdateRequest",
     "ExperimentHealthQuery",
     "DEFAULT_CUTOFF",
@@ -551,6 +552,27 @@ class PredictionStartRequest:
         if not dataset_id:
             raise BadRequest("name the dataset")
         return cls(dataset_id, _experiment_id({"id": p.get("experiment_id")}, required=True))
+
+
+@dataclass(frozen=True)
+class ExplainRequest:
+    """``POST /api/dataset/explain``: the attributions of one registered model for one row."""
+
+    dataset_id: str
+    row_id: int
+    experiment_id: str
+
+    @classmethod
+    def parse(cls, p: Mapping[str, Any]) -> ExplainRequest:
+        dataset_id = validate.text(p, "dataset_id")
+        if not dataset_id:
+            raise BadRequest("name the dataset")
+        if p.get("row_id") is None or p.get("row_id") == "":
+            raise BadRequest("name the row (row_id)")
+        row_id = validate.integer(p, "row_id", 0, lo=0)
+        return cls(
+            dataset_id, row_id, _experiment_id({"id": p.get("experiment_id")}, required=True)
+        )
 
 
 @dataclass(frozen=True)

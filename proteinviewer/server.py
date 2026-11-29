@@ -35,6 +35,7 @@ from .config import (
 )
 from .dataset import DatasetStore
 from .experiments import ExperimentStore, StoreError
+from .explanations import Explanations
 from .generation import NeatPocket, Scoring
 from .ligandbench import Ligandbench
 from .pocketbench import Pocketbench
@@ -149,6 +150,11 @@ def build_service(settings: Settings, work_root: Path) -> ViewerService:
                 queue=settings.prediction_queue,
                 timeout=settings.prediction_timeout,
             )
+            if experiments is not None
+            else None
+        ),
+        explanations=(
+            Explanations(ligands, experiments, datasets, work_root / "explanations")
             if experiments is not None
             else None
         ),
