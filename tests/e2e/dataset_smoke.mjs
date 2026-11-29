@@ -270,6 +270,7 @@ const sortPage = pages[pages.length - 1];
 check("sorting kept each row's identity", sortPage.rows.every(r => r.record === r.row_id + 1 && r.cells[0] === "DH-" + String(r.record).padStart(4, "0")));
 
 // ---- filter ---------------------------------------------------------------------------------------
+await page.click("#mol-f-tog");
 await page.selectOption("#mol-f-key", "c4");
 check("a number column offers comparisons", (await page.locator("#mol-f-op option").allInnerTexts()).includes("≥"));
 await page.selectOption("#mol-f-op", "gte");

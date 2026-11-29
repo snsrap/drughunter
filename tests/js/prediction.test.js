@@ -8,7 +8,7 @@ import {
   selectorOptions, keepSelection, canStart, startBody, idleTask, beginStart, startFailed, startError, progressed,
   pollFailed, resume, cancelRequested, cancelFailed, nextAction, panelState, progressText, fraction, doneText,
   failureAdvice, setRows, predictionColumns, cellText, cardPredictions, detailPredictions, pruneQuery, schemaKey,
-  ACTION_LABEL, SCOPE_NOTE, MAX_POLL_FAILURES, POLL_MS, POLL_RETRY_MS,
+  ACTION_LABEL, SCOPE_NOTE, CAVEAT, MAX_POLL_FAILURES, POLL_MS, POLL_RETRY_MS,
 } from "../../proteinviewer/app/js/model/prediction.js";
 
 const DS = "ds-0123456789ab", OTHER = "ds-0123456789ac", EXP = "123e4567-e89b-42d3-a456-426614174000";
@@ -26,10 +26,30 @@ test("the action is labelled as the whole dataset, and the scope is said in word
   assert.match(SCOPE_NOTE, /not a measurement/); assert.match(SCOPE_NOTE, /not a test of the model/);
 });
 
-test("a model is offered with its name, id, family, target, units and labelled metric", () => {
+test("a model is offered by its name and one labelled metric; the rest is its detail", () => {
   const [o] = selectorOptions([E(EXP)], true);
   assert.equal(o.disabled, false);
-  for (const s of ["model 12", EXP.slice(0, 8), "xgboost", "pKi · regression · nM", "RMSE (scaffold test) 0.7123"]) assert.ok(o.text.includes(s), s + " in " + o.text);
+  assert.equal(o.text, "model 12 — RMSE (scaffold test) 0.7123");
+  for (const s of ["model 12", EXP.slice(0, 8), "xgboost", "pKi · regression · nM", "RMSE (scaffold test) 0.7123"]) assert.ok(o.detail.includes(s), s + " in " + o.detail);
+  assert.ok(!o.text.includes("xgboost") && !o.text.includes(EXP.slice(0, 8)));
+});
+
+test("an id is added to a name only where two models share one", () => {
+  const [a, b, c] = selectorOptions([E("aaaaaaaa1", {name: "same"}), E("bbbbbbbb2", {name: "same"}), E("cccccccc3", {name: "other"})], true);
+  assert.ok(a.text.startsWith("same (aaaaaaaa) — ") && b.text.startsWith("same (bbbbbbbb) — "));
+  assert.ok(c.text.startsWith("other — "));
+});
+
+test("a prediction-minus-measurement cell is signed, in its units; a prediction is not", () => {
+  const err = {type: "number", meta: {output: "error", units: "pKi"}}, val = {type: "number", meta: {output: "value", units: "pKi"}};
+  assert.match(cellText(err, 0.31), /^\+0\.31\d* pKi$/);
+  assert.match(cellText(err, -0.31), /^[-−]0\.31\d* pKi$/);
+  assert.match(cellText(val, 0.31), /^0\.31\d* pKi$/);
+});
+
+test("a caveat short enough to stay in view says a prediction is not a measurement", () => {
+  assert.ok(CAVEAT.length < 60);
+  assert.match(CAVEAT, /estimates, not measurements/);
 });
 
 test("a model that cannot be used is disabled, with the reason beside it", () => {

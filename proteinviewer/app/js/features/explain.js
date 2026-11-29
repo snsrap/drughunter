@@ -150,11 +150,38 @@ function result(ex, cls){
   return "<p class='exwarn'><strong>" + esc(X.DISCLAIMER) + "</strong></p><div class='ibody'>" + map + numbers + "</div>";
 }
 
+/* Open the explanation of the selected ligand: shown if it was asked for already, else asked. */
+function explainSelected(){
+  if (!state.mol.sel) return;
+  open = true;
+  if (current().entry) commit(); else ask();
+}
+
 export function bind(){
   const box = $("ex-panel");
+  $("mol-grid").addEventListener("dblclick", ev => {
+    const b = ev.target.closest(".mcard"), page = state.mol.page;
+    const row = b && page && page.rows.find(r => r.row_id === +b.dataset.row);
+    if (!row) return;
+    state.mol.sel = row;
+    explainSelected();
+  });
+  document.addEventListener("keydown", ev => {
+    if (!state.mol.sel || document.querySelector("dialog[open]")) return;
+    const t = ev.target;
+    const what = X.navKey({key: ev.key, ctrlKey: ev.ctrlKey, metaKey: ev.metaKey, altKey: ev.altKey, shiftKey: ev.shiftKey,
+      tag: t && t.tagName, editable: !!(t && t.isContentEditable)});
+    if (!what) return;
+    if (what === "close" && !open) return;
+    ev.preventDefault();
+    if (what === "prev") step(-1);
+    else if (what === "next") step(1);
+    else if (what === "close"){ open = false; commit(); }
+    else if (!open) explainSelected();
+  });
   box.onclick = ev => {
     const hit = id => ev.target.closest("#" + id);
-    if (hit("ex-go")){ open = true; if (current().entry) commit(); else ask(); }
+    if (hit("ex-go")) explainSelected();
     else if (hit("ex-close")){ open = false; commit(); }
     else if (hit("ex-prev")) step(-1);
     else if (hit("ex-next")) step(1);

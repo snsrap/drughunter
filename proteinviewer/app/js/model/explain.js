@@ -169,3 +169,20 @@ export function remember(cache, key, value, limit = 40){
   while (cache.size > limit) cache.delete(cache.keys().next().value);
   return cache;
 }
+
+/* ---------------- keys ---------------- */
+
+/* What a key press means for stepping through ligands and the explanation: "prev", "next", "close", "explain", or
+   null. Not while typing in a field, nor with a modifier (those are the browser's). `e` is
+   {key, ctrlKey, metaKey, altKey, shiftKey, tag, editable}. */
+export function navKey(e){
+  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.editable) return null;
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tag || "")) return null;
+  switch (e.key){
+    case "ArrowLeft": return "prev";
+    case "ArrowRight": return "next";
+    case "Escape": return "close";
+    case "e": case "E": return "explain";
+    default: return null;
+  }
+}
