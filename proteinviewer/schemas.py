@@ -42,6 +42,9 @@ __all__ = [
     "ExplainRequest",
     "ExperimentUpdateRequest",
     "ExperimentHealthQuery",
+    "SimilarityNeighboursRequest",
+    "SimilarityPairsRequest",
+    "SimilarityJobQuery",
     "DEFAULT_CUTOFF",
     "DEFAULT_PAGE",
     "MAX_PAGE",
@@ -354,6 +357,25 @@ class DatasetUploadRequest:
         return cls(name.strip()[:200] or "dataset.csv", data)
 
 
+def _assay_choice(p: Mapping[str, Any]) -> dict:
+    """The assay choice of a resolve request (contract C2): ``assay_column`` names a column,
+    ``assay_single: true`` says every row is one assay, neither leaves it undeclared.
+    """
+    column = p.get("assay_column")
+    single = p.get("assay_single")
+    if column is not None and (not isinstance(column, str) or not column):
+        raise BadRequest("assay_column must be a column name or null")
+    if single is not None and not isinstance(single, bool):
+        raise BadRequest("assay_single must be true or false")
+    if column is not None and single:
+        raise BadRequest("choose an assay column or say every row is one assay, not both")
+    if column is not None:
+        return {"assay": {"kind": "column", "column": column}}
+    if single:
+        return {"assay": {"kind": "single"}}
+    return {}
+
+
 @dataclass(frozen=True)
 class DatasetResolveRequest:
     """``POST /api/dataset/resolve``: the choices that turn a staged CSV (or a
@@ -374,9 +396,10 @@ class DatasetResolveRequest:
         structure = validate.text(p, "structure_column")
         if not dataset_id or not structure:
             raise BadRequest("name the dataset and its structure column")
+        assay = _assay_choice(p)
         column = validate.text(p, "target_column")
         if not column:
-            return cls(dataset_id, {"structure_column": structure, "target": None})
+            return cls(dataset_id, {"structure_column": structure, "target": None, **assay})
         kind = validate.text(p, "target_kind")
         if kind not in TARGET_KINDS:
             raise BadRequest("say whether %r is %s" % (column, " or ".join(TARGET_KINDS)))
@@ -396,7 +419,10 @@ class DatasetResolveRequest:
                 raise BadRequest("confirm the units of %r (an empty string for none)" % column)
             transform = validate.choice(p, "transform", TRANSFORMS, "identity")
             target.update(transform=transform, source_units=p["source_units"])
-        return cls(dataset_id, MappingProxyType({"structure_column": structure, "target": target}))
+        return cls(
+            dataset_id,
+            MappingProxyType({"structure_column": structure, "target": target, **assay}),
+        )
 
 
 @dataclass(frozen=True)
@@ -830,3 +856,69 @@ class DatasetExportRequest:
 
 
 __all__ += ["DatasetExportRequest"]
+
+
+# -- similarity (the SAR analysis service; routes under /api/dataset/similarity) ---------
+
+
+@dataclass(frozen=True)
+class SimilarityNeighboursRequest:
+    """``POST /api/dataset/similarity/neighbours``: each named row's own ranked top-k."""
+
+    dataset_id: str
+    row_ids: tuple[int, ...]
+    k: int
+
+    @classmethod
+    def parse(cls, p: Mapping[str, Any]) -> SimilarityNeighboursRequest:
+        dataset_id = validate.text(p, "dataset_id")
+        if not dataset_id:
+            raise BadRequest("name the dataset")
+        raw = p.get("row_ids", p.get("row_id"))
+        if isinstance(raw, int) and not isinstance(raw, bool):
+            raw = [raw]
+        if (
+            not isinstance(raw, list)
+            or not raw
+            or any(not isinstance(r, int) or isinstance(r, bool) or r < 0 for r in raw)
+        ):
+            raise BadRequest("row_ids must be a list of row ids (whole numbers, 0 or more)")
+        k = validate.integer(p, "k", 10, lo=1, hi=100)
+        return cls(dataset_id, tuple(dict.fromkeys(raw)), k)
+
+
+@dataclass(frozen=True)
+class SimilarityPairsRequest:
+    """``POST /api/dataset/similarity/pairs``: every pair with similarity >= ``threshold``.
+    A different threshold is a different request with its own answer.
+    """
+
+    dataset_id: str
+    threshold: float
+    max_results: int | None
+
+    @classmethod
+    def parse(cls, p: Mapping[str, Any]) -> SimilarityPairsRequest:
+        dataset_id = validate.text(p, "dataset_id")
+        if not dataset_id:
+            raise BadRequest("name the dataset")
+        if p.get("threshold") in (None, ""):
+            raise BadRequest("say the similarity threshold (0 to 1)")
+        threshold = validate.number(p, "threshold", 0.0, lo=0.0, hi=1.0)
+        has_limit = p.get("max_results") not in (None, "")
+        max_results = validate.integer(p, "max_results", 0, lo=1) if has_limit else None
+        return cls(dataset_id, threshold, max_results)
+
+
+@dataclass(frozen=True)
+class SimilarityJobQuery:
+    """``GET /api/dataset/similarity/job?id=...`` and ``POST .../cancel``."""
+
+    job_id: str
+
+    @classmethod
+    def parse(cls, p: Mapping[str, Any]) -> SimilarityJobQuery:
+        job_id = validate.text(p, "job_id") or validate.text(p, "id")
+        if not job_id:
+            raise BadRequest("name the similarity job")
+        return cls(job_id)

@@ -486,7 +486,7 @@ and which mode are all recorded in the project (see *The project directory*).
 | `POST /api/project` | `{name}` → `{id, path, files, bytes}`: start this session's output directory |
 | `GET /api/project?id=` | what is in it now |
 | `POST /api/dataset/upload` | `{name, data}` → `{dataset_id, state: "staged", n_rows, columns, structure_candidates}`: keep a CSV, staged; it cannot train, and expires after 24 hours if never resolved |
-| `POST /api/dataset/resolve` | `{dataset_id, structure_column, target_column, target_kind, qualifier_column, source_units, transform, positive_class}` → the ready dataset (`state: "ready"`, counts, `exclusions`, `content_hash`, `schema`). A staged dataset keeps its id; resolving a ready one makes a new dataset |
+| `POST /api/dataset/resolve` | `{dataset_id, structure_column, target_column, target_kind, qualifier_column, source_units, transform, positive_class, assay_column \| assay_single}` (the assay: a column name, `assay_single: true` for "all rows are one assay", or neither for `undeclared`) → the ready dataset (`state: "ready"`, counts, `exclusions`, `content_hash`, `schema`). A staged dataset keeps its id; resolving a ready one makes a new dataset |
 | `POST /api/dataset/cancel` | `{dataset_id}`: delete a staged upload |
 | `GET /api/dataset?id=` | a dataset by id; a ready one is reopened from disk after a restart, a staged one comes back with its columns |
 | `POST /api/dataset/rows` | `{dataset_id, offset, limit, sort: {key, dir}, filters: [{key, op, value}]}` → `{total, rows}`: one page (default 50, at most 100), sorted and filtered before it is cut, with only that page's depictions |
@@ -1022,3 +1022,26 @@ fpocket and lacuna are exercised in pocketbench's own tests. The end-to-end walk
 real browser through every panel and writes what each one said, plus a
 screenshot of the stage, at every step. Run it against the old and the new
 server and diff the two to check that a refactor kept behaviour.
+
+## Similarity: fingerprints, neighbours, threshold pairs
+
+One server-side service owns pairwise similarity (`proteinviewer/similarity.py`; the science is
+`ligandbench fingerprints | neighbours | pairs`, see [ligandbench.md](ligandbench.md#similarity)).
+Every result is named by the dataset's content hash, its assay configuration, the fingerprint
+settings and the versions of ligandbench, RDKit and the service, and kept beside the dataset
+(`ready/<dataset>/similarity/<key>/`). Jobs run as cancellable child processes (at most 2 at once, 8
+waiting; an identical request joins the job already running).
+
+| Route | Does |
+| --- | --- |
+| `GET /api/dataset/similarity?id=` | What is prepared (`fingerprints.state`: `ready`, `absent`, `unavailable`), the assay configuration, the dataset's jobs and the limits. |
+| `POST /api/dataset/similarity/prepare` `{dataset_id}` | Prepare the fingerprints: the kept summary (`state: "done"`, `cache: "hit"`) or a job. Independent of any pairwise job and not bounded by the pairwise size limit. |
+| `POST /api/dataset/similarity/neighbours` `{dataset_id, row_id \| row_ids, k}` | Each row's own ranked top-k (default 10, at most 100; at most 50 rows per request). Needs the fingerprints (409 otherwise). |
+| `POST /api/dataset/similarity/pairs` `{dataset_id, threshold, max_results}` | Every pair with similarity >= threshold: the kept answer (`cache: "hit"`, `result`) or a job. A different threshold is a different request. |
+| `GET /api/dataset/similarity/job?id=` | The job's progress; a finished pairs job carries its `result`. |
+| `POST /api/dataset/similarity/cancel` `{id}` | Stop a queued or running job; nothing is kept. |
+
+The assay configuration of a dataset is read in one place, `proteinviewer.assay.assay_configuration(meta)`
+(`ViewerService.dataset_assay(dataset_id)` for a dataset id): `{kind: "column" | "single" |
+"undeclared", column, n_blank}`. A dataset resolved before assays existed has no entry in its
+`dataset.json` and reads as `undeclared`; nothing rewrites it.

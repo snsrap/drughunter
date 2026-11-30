@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from . import export, rowquery
+from .assay import assay_configuration
 from .buffer import BufferedStructure, PocketRun, StructureBuffer
 from .dataset import DatasetStore
 from .errors import BadRequest, Conflict, NotFound, ToolFailed, ToolUnavailable, ViewerError
@@ -56,6 +57,9 @@ from .schemas import (
     ProjectSaveRequest,
     ScoreQuery,
     ScoreRequest,
+    SimilarityJobQuery,
+    SimilarityNeighboursRequest,
+    SimilarityPairsRequest,
     SuperposeRequest,
     TrainingQuery,
     TrainingStartRequest,
@@ -406,6 +410,7 @@ class ViewerService:
         experiments_error: str = "",
         predictions: Any = None,
         explanations: Any = None,
+        similarity: Any = None,
     ):
         self.version = version
         self.training = training
@@ -414,6 +419,9 @@ class ViewerService:
         self.predictions = predictions
         # Attributions for one inspected row, cached (explanations.py); None without a registry.
         self.explanations = explanations
+        # Fingerprints, neighbours and threshold pairs, cached background jobs
+        # (similarity.py); None without a dataset directory.
+        self.similarity = similarity
         # None when the registry could not be opened; then the experiment routes
         # answer 503 with ``experiments_error`` and nothing else is affected.
         self.experiments = experiments
@@ -465,6 +473,7 @@ class ViewerService:
             "predictions": self.predictions.describe()
             if self.predictions
             else {"available": False},
+            "similarity": self.similarity.describe() if self.similarity else {"available": False},
         }
 
     def _datasets_status(self) -> dict:
@@ -1128,6 +1137,8 @@ class ViewerService:
         extra, sets = self._prediction_columns(meta)
         return {
             **meta,
+            # A dataset resolved before assays existed has no entry and reads as undeclared.
+            "assay": assay_configuration(meta),
             "schema": [c.describe() for c in rowquery.schema(meta, extra)],
             "operators": {k: list(v) for k, v in rowquery.OPERATORS.items()},
             "predictions": [s["view"] for s in sets],
@@ -1583,3 +1594,40 @@ class ViewerService:
             with self._lock:
                 self._job_written.discard(job.id)
             log.exception("could not write job %s into project %s", job.id, project_id)
+
+    # -- similarity: fingerprints, neighbours, threshold pairs ----------------------
+    def _similarity(self):
+        if self.similarity is None:
+            raise Conflict("similarity is not available: this server has no dataset directory")
+        return self.similarity
+
+    def dataset_assay(self, dataset_id: str) -> dict:
+        """The assay configuration of a ready dataset (contract C2): ``kind`` is
+        ``column`` (``column`` names it), ``single`` or ``undeclared``. The one accessor
+        for it; a dataset resolved before assays existed reads as ``undeclared``.
+        """
+        return assay_configuration(self._store().get(dataset_id))
+
+    def similarity_status(self, req: DatasetIdRequest) -> dict:
+        """What is prepared for a dataset, its jobs, and the limits."""
+        self._store().get(req.dataset_id)
+        return self._similarity().status(req.dataset_id)
+
+    def similarity_prepare(self, req: DatasetIdRequest) -> dict:
+        """Prepare the dataset's fingerprints (a job), or say they are kept."""
+        self._store().get(req.dataset_id)
+        return self._similarity().prepare(req.dataset_id)
+
+    def similarity_neighbours(self, req: SimilarityNeighboursRequest) -> dict:
+        self._store().get(req.dataset_id)
+        return self._similarity().neighbours(req.dataset_id, list(req.row_ids), req.k)
+
+    def similarity_pairs(self, req: SimilarityPairsRequest) -> dict:
+        self._store().get(req.dataset_id)
+        return self._similarity().pairs(req.dataset_id, req.threshold, req.max_results)
+
+    def similarity_job(self, req: SimilarityJobQuery) -> dict:
+        return self._similarity().progress(req.job_id)
+
+    def similarity_cancel(self, req: SimilarityJobQuery) -> dict:
+        return self._similarity().cancel(req.job_id)

@@ -251,6 +251,39 @@ keeps what it is given. A staged dataset (409), a dataset that is unknown (404) 
 has no target (400), a bad strategy or seed (400) and a ligandbench that is missing
 (503) or fails (502) are errors; `split_unavailable` is not.
 
+## Similarity
+
+`ligandbench.similarity` (commands `fingerprints`, `neighbours`, `pairs`) is the one place pairwise
+similarity is computed. It is built from the dataset's canonical SMILES and its assay configuration
+(contract C2: `resolve` takes `"assay": {"kind": "single"}` or `{"kind": "column", "column": name}`;
+absent is `undeclared`, which leaves the content hash of the same choices unchanged).
+
+- **Fingerprints** (`ligandbench fingerprints DIR --out OUT`): binary Morgan, radius 2, 2048 bits
+  (ECFP4), no chirality, with the settings and RDKit version recorded. Rows with the same canonical
+  key are one structure; its `row_ids` keep every source row and `activity` aggregates the
+  replicates of one assay (median, n, min/max spread, contributing row ids; bounds are counted and
+  never averaged; nothing is aggregated while the assay is undeclared, and the reason says so).
+  Rows with no valid structure get no entry and a reason (`skipped`).
+- **Neighbours** (`neighbours FP --row-id N --k K`): each row's own ranked top-k, self excluded,
+  ties by the other structure's lowest row id. The first entry is the unconditional nearest
+  neighbour, kept at any score; with no other structure the entry says `empty_reason`.
+- **Pairs** (`pairs FP --threshold T`): each unordered pair once (lower row id first), ranked
+  (similarity descending, then row ids) before `max_results` cuts the list; `total` counts all that
+  qualify in the part searched. The search goes structure by structure and stops between
+  structures when `work_limit` comparisons would be exceeded, answering `incomplete: true` with
+  `examined` (`structures_searched`, `pairs_examined`, `pairs_total`).
+- A pair scoring 1.0 is two different structures (equal ones were merged), reported as
+  `identity: "indistinguishable_by_ecfp4"`, never as a duplicate. True duplicates are structures
+  with several `row_ids`.
+
+Limits, measured on one core of the development laptop (random drug-like molecules, 2,000 to 50,000
+structures): fingerprint preparation 0.08 ms per structure and 0.85 kB of JSON per structure;
+pairwise scoring 13 to 15 million comparisons per second, independent of the threshold. The declared
+limits (`ligandbench info` reports them): at most 40,000 structures for a pairwise query (above it
+the neighbour and pair queries refuse; fingerprints are still prepared) and 200,000,000 comparisons
+per pair query (about 14 s), which completes up to 20,000 structures and answers `incomplete`
+between 20,000 and 40,000. At most 5,000 pairs are returned per query (default 500).
+
 ## Dataset summary
 
 `ligandbench summarize DIR` reads the `dataset.json` and `rows.json` that

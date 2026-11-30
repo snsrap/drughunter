@@ -26,7 +26,16 @@ from .columns import CENSORING, QUALIFIERS, describe_columns, split_qualified
 from .errors import BadInput
 from .table import Table, parse_csv
 
-__all__ = ["resolve", "FORMAT", "KINDS", "TRANSFORMS", "REASONS"]
+__all__ = [
+    "resolve",
+    "assay_configuration",
+    "assay_key",
+    "FORMAT",
+    "KINDS",
+    "TRANSFORMS",
+    "REASONS",
+    "ASSAY_KINDS",
+]
 
 #: The layout of dataset.json and rows.json; bump when either changes shape.
 FORMAT = 1
@@ -45,12 +54,40 @@ REASONS = {
 }
 EXAMPLES = 5
 PKI_UNITS = "nM"
+#: How rows are said to share an assay (contract C2). ``undeclared`` is the absence of
+#: either choice: activity is then not assumed comparable across rows.
+ASSAY_KINDS = ("undeclared", "single", "column")
+UNDECLARED = {"kind": "undeclared", "column": None, "n_blank": None}
+
+
+def assay_configuration(meta: dict) -> dict:
+    """The assay configuration of a resolved dataset: ``{"kind", "column", "n_blank"}``
+    with ``kind`` one of :data:`ASSAY_KINDS`. A dataset resolved before assays existed
+    has no such entry and is ``undeclared``; nothing rewrites it.
+    """
+    found = meta.get("assay")
+    if not isinstance(found, dict) or found.get("kind") not in ASSAY_KINDS:
+        return dict(UNDECLARED)
+    return {
+        "kind": found["kind"],
+        "column": found.get("column") if found["kind"] == "column" else None,
+        "n_blank": found.get("n_blank") if found["kind"] == "column" else None,
+    }
+
+
+def assay_key(meta: dict) -> str:
+    """The assay configuration as one string, for a cache key: ``undeclared``,
+    ``single`` or ``column:<name>`` (the blank count is a consequence, not a choice).
+    """
+    a = assay_configuration(meta)
+    return "column:" + a["column"] if a["kind"] == "column" else a["kind"]
 
 
 def resolve(data: bytes, config: dict[str, Any]) -> tuple[dict, list[dict]]:
     """``(metadata, rows)`` for the CSV ``data`` under the choices in ``config``.
 
-    ``config`` is ``{"structure_column": name, "target": None | {...}}``; see
+    ``config`` is ``{"structure_column": name, "target": None | {...}, "assay": None |
+    {"kind": "single"} | {"kind": "column", "column": name}}``; see
     :func:`_check_config` for the target's fields. A :class:`BadInput` says
     what to change.
     """
@@ -79,6 +116,11 @@ def resolve(data: bytes, config: dict[str, Any]) -> tuple[dict, list[dict]]:
                 "exclusions": [],
             }
         )
+    assay = cfg.get("assay")
+    if assay and assay["kind"] == "column":
+        a_idx = table.headers.index(assay["column"])
+        for r in rows:
+            r["assay"] = r["cells"][a_idx].strip() or None
 
     failures = [r for r in rows if r["smiles"] is None]
     if len(failures) == len(rows):
@@ -136,10 +178,33 @@ def resolve(data: bytes, config: dict[str, Any]) -> tuple[dict, list[dict]]:
         "n_prediction_eligible": sum(r["prediction_eligible"] for r in rows),
         "n_training_eligible": sum(r["training_eligible"] for r in rows),
         "exclusions": exclusions,
+        "assay": _assay_meta(cfg, rows),
         "duplicates": _duplicates(rows, target),
         "content_hash": content_hash(data, cfg),
     }
     return meta, rows
+
+
+def _assay_meta(cfg: dict, rows: list[dict]) -> dict:
+    a = cfg.get("assay")
+    if not a:
+        return dict(UNDECLARED)
+    if a["kind"] == "single":
+        return {"kind": "single", "column": None, "n_blank": None}
+    counts: dict[str, int] = {}
+    blank = 0
+    for r in rows:
+        if r["assay"] is None:
+            blank += 1
+        else:
+            counts[r["assay"]] = counts.get(r["assay"], 0) + 1
+    return {
+        "kind": "column",
+        "column": a["column"],
+        "n_blank": blank,
+        "n_assays": len(counts),
+        "assays": [[v, n] for v, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))][:20],
+    }
 
 
 def content_hash(data: bytes, cfg: dict) -> str:
@@ -163,9 +228,10 @@ def _check_config(config: dict[str, Any], headers: list[str]) -> dict:
         raise BadInput(
             "the structure column %r is not in the file; its columns are: %s" % (s, listing)
         )
+    assay = _check_assay(config.get("assay"), headers, s, config.get("target"))
     t = config.get("target")
     if t is None:
-        return {"structure_column": s, "target": None}
+        return {"structure_column": s, "target": None, **assay}
 
     col, kind = t.get("column"), t.get("kind")
     if col not in headers:
@@ -216,7 +282,33 @@ def _check_config(config: dict[str, Any], headers: list[str]) -> dict:
     else:
         pc = t.get("positive_class")
         out["positive_class"] = None if pc in (None, "") else str(pc)
-    return {"structure_column": s, "target": out}
+    return {"structure_column": s, "target": out, **assay}
+
+
+def _check_assay(a: Any, headers: list[str], structure: str, target: Any) -> dict:
+    """``{}`` for undeclared, else ``{"assay": {...}}``. The key is absent, not null,
+    when undeclared, so the same choices made before assays existed keep their hash.
+    """
+    if a is None or a == {"kind": "undeclared"}:
+        return {}
+    if not isinstance(a, dict) or a.get("kind") not in ASSAY_KINDS:
+        raise BadInput("the assay must be %s" % " or ".join(map(repr, ASSAY_KINDS)))
+    if a["kind"] == "single":
+        return {"assay": {"kind": "single", "column": None}}
+    col = a.get("column")
+    if col not in headers:
+        raise BadInput(
+            "the assay column %r is not in the file; its columns are: %s"
+            % (col, "; ".join(headers))
+        )
+    used = {structure}
+    if isinstance(target, dict):
+        used |= {target.get("column"), target.get("qualifier_column")}
+    if col in used:
+        raise BadInput(
+            "the assay column must be neither the structure, the target nor its qualifier"
+        )
+    return {"assay": {"kind": "column", "column": col}}
 
 
 # -- targets -----------------------------------------------------------------

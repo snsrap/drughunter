@@ -38,6 +38,11 @@ ALLOWED = {
     # process helpers, through whatever tool and registry it is handed.
     "predictions": {"errors", "dataset", "training"},
     "explanations": {"errors", "predictions"},
+    # A dataset's assay configuration, read from its metadata; nothing else.
+    "assay": set(),
+    # Fingerprint, neighbour and threshold-pair jobs: files and states, through whatever
+    # tool and store it is handed.
+    "similarity": {"errors", "assay", "training"},
     "buffer": {"errors"},
     "project": {"errors"},
     "dataset": {"errors"},
@@ -45,15 +50,15 @@ ALLOWED = {
     # Pure: columns and rows in, a page out. It knows no molecule and no file.
     "rowquery": {"errors"},
     # Pure: rows, sets and metadata in, CSV bytes and a sidecar out.
-    "export": set(),
+    "export": {"assay"},
     "schemas": {"errors", "validate"},
     # The service sees tools only through its own protocols.
-    "service": STORES | {"errors", "schemas", "pockets", "rowquery", "export"},
+    "service": STORES | {"errors", "schemas", "pockets", "rowquery", "export", "assay"},
     "web": {"errors", "schemas", "service", "export"},
     "server": SHARED
     | ADAPTERS
     | STORES
-    | {"service", "web", "predictions", "explanations", "__init__"},
+    | {"service", "web", "predictions", "explanations", "similarity", "__init__"},
     "__main__": {"server"},
     "__init__": set(),
 }
@@ -130,6 +135,27 @@ class LayeringTest(unittest.TestCase):
         for path in PKG.rglob("*.py"):
             _, external = imports(path)
             self.assertLessEqual(external - {""}, stdlib, module_name(path))
+
+    def test_proteinviewer_never_imports_rdkit(self):
+        """Chemistry runs in ligandbench's own process (contract C6): not a line of the
+        server imports RDKit, however indirectly it is spelled.
+        """
+        for path in PKG.rglob("*.py"):
+            _, external = imports(path)
+            self.assertNotIn("rdkit", external, module_name(path))
+            tree = ast.parse(path.read_text(), str(path))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and ast.unparse(node.func) in (
+                    "importlib.import_module",
+                    "__import__",
+                ):
+                    arg = ast.unparse(node.args[0]) if node.args else ""
+                    self.assertNotIn("rdkit", arg.lower(), module_name(path))
+
+    def test_the_similarity_service_reaches_ligandbench_only_as_a_command(self):
+        for name in ("similarity", "assay"):
+            internal, external = imports(PKG / (name + ".py"))
+            self.assertNotIn("ligandbench", internal | external, name)
 
 
 if __name__ == "__main__":

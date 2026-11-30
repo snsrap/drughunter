@@ -285,7 +285,7 @@ def test_every_matching_row_is_exported_in_the_sort_whatever_the_paging(rig):
     assert side["sort"] == {"key": "row_id", "dir": "desc"}
     assert side["filter"] == [{"key": "row_id", "op": "gte", "value": 2}]
     assert side["dataset"]["content_hash"] == "f" * 64
-    assert side["assay_configuration"] == "undeclared"
+    assert side["assay_configuration"] == {"kind": "undeclared", "column": None, "n_blank": None}
     _, kept = rig.table(filters=[{"key": "row_id", "op": "gte", "value": 2}])
     assert [r[0] for r in kept] == list("cdefg")
 

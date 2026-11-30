@@ -135,7 +135,7 @@ check("sorted by the prediction, descending", preds.length > 50 && preds.every((
 check("the model block is labelled by registry id and name, with a status and a residual", head.some(h => /^dh_\[[0-9a-f]{8}\] Export model: status$/.test(h)) && head.some(h => h.endsWith("residual (prediction - measurement)")), head.slice(-5).join(" | "));
 check("the sidecar names the filter, sort, model, assay configuration and escaping rule",
   side.filter.length === 1 && side.sort.key === predKey && side.sort.dir === "desc" && side.models.length === 1 && side.models[0].name === "Export model" &&
-  side.assay_configuration === "undeclared" && side.escaping.rule.includes("single quote") && typeof side.escaping.escaped_cells === "number" && side.dataset.content_hash.length === 64);
+  side.assay_configuration.kind === "undeclared" && side.escaping.rule.includes("single quote") && typeof side.escaping.escaped_cells === "number" && side.dataset.content_hash.length === 64);
 check("source columns are first and verbatim: the file starts with the upload's own header", head[0] === (await api("/api/dataset?id=" + ID)).columns[0].name);
 check("the page asked for nothing outside its own server", external.length === 0, external.join(", "));
 await browser.close();

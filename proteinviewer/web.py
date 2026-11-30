@@ -61,6 +61,9 @@ from .schemas import (
     ProjectSaveRequest,
     ScoreQuery,
     ScoreRequest,
+    SimilarityJobQuery,
+    SimilarityNeighboursRequest,
+    SimilarityPairsRequest,
     SuperposeRequest,
     TrainingQuery,
     TrainingStartRequest,
@@ -184,6 +187,25 @@ class Api:
                 ExperimentHealthQuery.parse(r.query)
             ),
             ("POST", "/api/experiments/recover"): lambda r: s.recover_experiments(),
+            # Similarity: fingerprints, neighbours, threshold pairs (similarity.py).
+            ("GET", "/api/dataset/similarity"): lambda r: s.similarity_status(
+                DatasetIdRequest.parse(r.query)
+            ),
+            ("POST", "/api/dataset/similarity/prepare"): lambda r: s.similarity_prepare(
+                DatasetIdRequest.parse(r.body)
+            ),
+            ("POST", "/api/dataset/similarity/neighbours"): lambda r: s.similarity_neighbours(
+                SimilarityNeighboursRequest.parse(r.body)
+            ),
+            ("POST", "/api/dataset/similarity/pairs"): lambda r: s.similarity_pairs(
+                SimilarityPairsRequest.parse(r.body)
+            ),
+            ("GET", "/api/dataset/similarity/job"): lambda r: s.similarity_job(
+                SimilarityJobQuery.parse(r.query)
+            ),
+            ("POST", "/api/dataset/similarity/cancel"): lambda r: s.similarity_cancel(
+                SimilarityJobQuery.parse(r.body)
+            ),
         }
 
         #: Answers that are files, written as they are made rather than built whole.

@@ -28,6 +28,8 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from .assay import assay_configuration
+
 __all__ = [
     "PREFIX",
     "Column",
@@ -104,14 +106,6 @@ class Download:
     filename: str
     content_type: str
     chunks: Iterable[bytes]
-
-
-def assay_configuration(meta: Mapping[str, Any]) -> str:
-    """How rows of the dataset are grouped into assays: ``column``, ``single-assay`` or
-    ``undeclared``. The resolver has no such setting yet, so every dataset is undeclared;
-    this is the one place the export asks (swap in the resolver's accessor when it lands).
-    """
-    return "undeclared"
 
 
 def _clean(text: str) -> str:
