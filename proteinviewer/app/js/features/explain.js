@@ -158,7 +158,9 @@ function result(ex, cls){
 
 /* Open the explanation of the selected ligand: shown if it was asked for already, else asked. */
 function explainSelected(){
-  if (!state.mol.sel) return;
+  const {ds, row, pick, entry} = current();
+  /* Nothing to open when it cannot be asked for, and nothing to send twice while it is being asked. */
+  if (!row || (!entry && (task.status === "loading" || !X.canExplain(ds, row, pick.id, pick.option).ok))) return;
   open = true;
   if (current().entry) commit(); else ask();
 }
@@ -173,7 +175,7 @@ export function bind(){
     explainSelected();
   });
   document.addEventListener("keydown", ev => {
-    if (!state.mol.sel || document.querySelector("dialog[open]")) return;
+    if (!state.mol.sel || ev.repeat || document.querySelector("dialog[open], .mol.closed")) return;
     const t = ev.target;
     const what = X.navKey({key: ev.key, ctrlKey: ev.ctrlKey, metaKey: ev.metaKey, altKey: ev.altKey, shiftKey: ev.shiftKey,
       tag: t && t.tagName, editable: !!(t && t.isContentEditable)});
