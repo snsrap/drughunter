@@ -40,7 +40,7 @@ for (let i = 0; ; i++) {
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || undefined, args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
-const context = await browser.newContext({ viewport: { width: 1400, height: 1300 }, colorScheme: "light" });
+const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, colorScheme: "light" });
 const page = await context.newPage();
 const problems = [], failures = [], external = [], posts = [];
 page.on("console", m => { if (m.type() === "error" && !/^Failed to load resource/.test(m.text())) problems.push(m.text()); });
@@ -127,8 +127,36 @@ check("the server kept one set for B, every row predicted but the none unreadabl
 const opts = await sortOptions();
 const predOpt = opts.find(t => t.includes("predicted"));
 check("the column is in the sort list, named for the model with its units", !!predOpt && predOpt.includes("HIV protease Ki") && predOpt.includes("pKi"), opts.join(" | "));
+check("the kept sets are behind one button that counts them",
+  (await tc("#pr-sets-tog")).includes("1 prediction set kept") && await page.locator("#pr-sets").isHidden());
+await page.click("#pr-sets-tog");
 check("the kept set is listed and can be removed", (await tc("#pr-sets")).includes("HIV protease Ki") && (await tc("#pr-sets")).includes("every row predicted"));
+await page.click("#pr-sets-tog");
 check("a card shows the model's name beside its prediction", (await page.locator(".mpred").count()) > 0 && (await tc(".mpred")).includes("HIV protease Ki"));
+
+console.log("the ligand grid has room, with a model chosen and a prediction set kept");
+await page.selectOption("#pr-model", { label: opt });
+const cardH = await page.locator("#mol-grid .mcard").first().evaluate(e => e.getBoundingClientRect().height);
+const gridBox = async () => page.locator("#mol-scroll").evaluate(e => { const r = e.getBoundingClientRect(); return { h: r.height, top: r.top, bottom: r.bottom }; });
+const geo = await gridBox();
+check("the grid is at least two card rows tall at 1400x900", geo.h >= 2 * cardH, `grid ${geo.h}px, card ${cardH}px`);
+const hits = await page.evaluate(() => {
+  const bad = [];
+  document.querySelectorAll("#mol-grid .mcard").forEach(c => {
+    const r = c.getBoundingClientRect(), box = document.getElementById("mol-scroll").getBoundingClientRect();
+    if (r.bottom <= box.top || r.top >= box.bottom) return;       // scrolled out of the grid's box
+    const x = r.left + r.width / 2, y = Math.min(Math.max(r.top + r.height / 2, box.top + 2), box.bottom - 2);
+    const at = document.elementFromPoint(x, y);
+    if (!at || !c.contains(at)) bad.push(at ? (at.id || at.className || at.tagName) : "nothing");
+  });
+  return bad;
+});
+check("nothing overlaps a card or takes its clicks", hits.length === 0, hits.join(", "));
+await page.setViewportSize({ width: 1280, height: 720 });
+const small = await gridBox();
+check("and at 1280x720 the grid is still at least one card row", small.h >= cardH, `grid ${small.h}px`);
+await page.locator("#mol-grid .mcard").first().click({ trial: true, timeout: 3000 }).then(() => check("a card can be clicked at 1280x720", true), e => check("a card can be clicked at 1280x720", false, e.message.split("\n")[0]));
+await page.setViewportSize({ width: 1400, height: 900 });
 
 console.log("sort and filter by a prediction, over every row");
 const key = kept.schema.find(c => c.kind === "prediction").key;
@@ -139,12 +167,16 @@ await page.waitForFunction(() => document.getElementById("mol-sort-dir").textCon
 await hasText("#mol-range", "1–25 of 106");
 const q = posts.filter(p => p.path === "/api/dataset/rows").pop().body;
 check("the server was asked to sort by it, across all rows, before it cut a page", q.sort.key === key && q.sort.dir === "desc" && q.limit === 25 && q.dataset_id === B, JSON.stringify(q.sort));
+check("the filter row is behind a Filter control", await page.locator("#mol-filter").isHidden());
+await page.click("#mol-f-tog");
 await page.selectOption("#mol-f-key", key);
 await page.selectOption("#mol-f-op", "gte");
 await page.fill("#mol-f-val", "-1000");
 await page.click("#mol-f-add");
 await hasText("#mol-range", "of 106");
 check("filtering by it is the ordinary filter", (await tc("#mol-chips")).includes("≥"));
+await page.click("#mol-f-tog");
+check("the active filter stays visible with the filter row closed", await page.locator("#mol-chips").isVisible() && await page.locator("#mol-filter").isHidden());
 await page.click("#mol-chips button");
 await page.locator("#mol-grid .mcard").first().click();
 await page.waitForSelector("#mol-detail table.pred");
@@ -155,6 +187,7 @@ await shot("table", "#mtab");
 console.log("why this prediction");
 const explains = () => posts.filter(p => p.path === "/api/dataset/explain");
 check("nothing was explained by predicting, sorting or inspecting", explains().length === 0);
+await page.selectOption("#pr-model", "");               // the layout check chose one; the page starts with none
 check("the inspector asks for a model first (the page was reloaded, so none is chosen)", await page.locator("#ex-go").isDisabled() && (await tc("#ex-panel")).includes("Choose a model"));
 await page.selectOption("#pr-model", { label: opt });
 check("and offers it once one is chosen", await page.locator("#ex-go").isEnabled());
@@ -183,6 +216,7 @@ await page.waitForFunction(() => document.querySelectorAll("#pr-sets li").length
 check("its predictions remain, labelled as from a deleted model", (await tc("#pr-sets")).includes("source model deleted"));
 check("and so does its column, in the sort list", (await sortOptions()).some(t => t.includes("source model deleted")));
 check("it can no longer be chosen", (await page.locator("#pr-model option").allTextContents()).every(t => !t.includes("HIV protease Ki")));
+if (await page.locator("#pr-sets").isHidden()) await page.click("#pr-sets-tog");   // open it, whatever it was left as
 await page.click("[data-remove]");
 await page.waitForFunction(() => document.querySelectorAll("#pr-sets li").length === 0);
 check("removing the predictions removes the column", !(await sortOptions()).some(t => t.includes("predicted")) && (await tc("#pr-notice")).includes("Removed"));

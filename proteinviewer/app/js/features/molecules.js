@@ -17,6 +17,7 @@ import * as P from "../model/prediction.js";
 const latest = M.makeLatest();
 let built = null;            /* what the cards were last built from */
 let controlsFor = null;      /* the dataset the sort and filter controls were filled for */
+let filterOpen = false;      /* the filter row is behind a button; its chips are always shown */
 
 const meta = () => state.dataset.ready;
 const schema = () => (meta() ? meta().schema : []);
@@ -74,6 +75,10 @@ export function render(st){
     ? info.from + "–" + info.to + " of " + info.total : "no rows match";
   $("mol-prev").disabled = info.prev === null || m.loading;
   $("mol-next").disabled = info.next === null || m.loading;
+  $("mol-chips").hidden = !q.filters.length;
+  $("mol-filter").hidden = !filterOpen;
+  $("mol-f-tog").setAttribute("aria-expanded", filterOpen);
+  $("mol-f-tog").textContent = q.filters.length ? "Filter (" + q.filters.length + ")" : "Filter";
   setHTML($("mol-chips"), q.filters.map((f, i) =>
     "<button class='chip' type='button' data-i='" + i + "' title='Remove this filter'>" +
     esc(M.filterText(f, schema())) + "</button>").join(""));
@@ -184,6 +189,11 @@ export function bind(){
     ask(M.withSort(state.mol.query, s.key, s.dir === "asc" ? "desc" : "asc"));
   };
   $("mol-size").onchange = ev => ask(M.withLimit(state.mol.query, ev.target.value));
+  $("mol-f-tog").onclick = () => { filterOpen = !filterOpen; commit(); };
+  $("mol-below").onclick = () => {
+    const first = ["sum-panel", "trn-panel", "reg-panel"].map($).find(el => el && !el.hidden);
+    if (first) first.scrollIntoView({block: "start"});
+  };
   $("mol-f-key").onchange = fillOperators;
   $("mol-f-op").onchange = syncValue;
   $("mol-f-add").onclick = addFilter;

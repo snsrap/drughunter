@@ -241,7 +241,9 @@ table.gt tbody tr:last-child td{border-bottom:0}
 .chip:hover{border-color:var(--accent)}
 .chip:after{content:"\00a0\00d7"; color:var(--muted)}
 .mol #mol-msg{padding:5px 10px; border-bottom:1px solid var(--line)}
-.mol.closed .mfilter,.mol.closed .mbody,.mol.closed .mpager,.mol.closed #mol-msg{display:none}
+.mol.closed .mfilter,.mol.closed .mbody,.mol.closed .mpager,.mol.closed #mol-msg,.mol.closed .mchips{display:none}
+.mol #mol-below{white-space:nowrap}
+.mol .mchips{padding:5px 10px; border-bottom:1px solid var(--line)}
 /* The body has a height of its own, so a long detail scrolls inside its column
    instead of stretching the panel and squeezing the 3D stage above it. */
 .mbody{display:flex; height:320px; min-height:0}
@@ -371,8 +373,13 @@ table.gt tbody tr:last-child td{border-bottom:0}
 /* Beside the summary and the training panel the ligands keep a page of their own: the column scrolls
    rather than squeezing them away. */
 .center:has(> #trn-panel){overflow-y:auto; scrollbar-width:thin}
-.center > .mol.page{min-height:380px}
+/* The ligands are what the page is for: first, and as tall as the column, so the cards get what the
+   panel's header, model bar and pager leave -- not a share of a fixed minimum. The summary, training
+   and registry panels follow below it in the column's scroll. */
+.center > .mol.page{flex:none; height:100%; min-height:420px}
+.center > .mol.page.closed{height:auto; min-height:0}
 @media (max-width:900px){
+  .center > .mol.page{height:auto; min-height:0}
   .center:has(> #trn-panel){overflow-y:visible}
   .tgrid{grid-template-columns:minmax(0,1fr)}
 }
@@ -516,9 +523,11 @@ button.info[aria-expanded=true]{background:var(--accent); border-color:var(--acc
 .regform .fld{flex:1; min-width:14em}
 
 /* ---------- applying a registered model: the selector above the molecules, its progress, and what is kept ---------- */
-.mpredict{display:flex; flex-direction:column; gap:7px; padding:8px 12px; border-bottom:1px solid var(--line)}
-.mpredict form{display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px}
+.mpredict{display:flex; flex-direction:column; gap:4px; padding:6px 12px; border-bottom:1px solid var(--line)}
+.mpredict form{display:flex; flex-wrap:wrap; align-items:flex-end; gap:6px 8px}
 .mpredict .fld{flex:1; min-width:16em}
+.mpredict p{margin:0}
+.mpredict .snote{margin:0}
 .mpredict select{max-width:100%}
 .psets{margin:4px 0 0; padding:0; list-style:none; display:flex; flex-direction:column; gap:4px}
 .psets li{display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; font-size:12px}
