@@ -39,7 +39,7 @@ function classes(){
 
 test("the one column that looks like a structure is chosen for the user; nothing else is", () => {
   assert.deepEqual(newForm(cdd()),
-    {structure: 3, target: null, kind: null, positive: null, qualifier: null, units: null, transform: "identity"});
+    {structure: 3, target: null, kind: null, positive: null, qualifier: null, units: null, transform: "identity", assay: null});
   const many = cdd(); many.structure_candidates = ["SMILES", "Molecule Name"];
   assert.equal(newForm(many).structure, null);
   const none = cdd(); none.structure_candidates = [];

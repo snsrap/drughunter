@@ -154,6 +154,12 @@ function syncDialog(){
     opt(M.NO_TARGET, "No target — prediction only", form.target === M.NO_TARGET) +
     vm.targetOptions.map(c => opt(c.index, c.name, form.target === c.index)).join("");
 
+  $("dd-assay").innerHTML =
+    opt("", "Not declared", form.assay == null) +
+    opt(M.ASSAY_SINGLE, "All rows are one assay", form.assay === M.ASSAY_SINGLE) +
+    vm.assayOptions.map(c => opt(c.index, "Column: " + c.name, form.assay === c.index)).join("");
+  $("dd-assay-note").textContent = vm.assayNote;
+
   $("dd-kind-wrap").hidden = !vm.hasTarget;
   document.querySelectorAll("input[name=dd-kind]").forEach(r => { r.checked = r.value === form.kind; });
   $("dd-kind-reg").textContent = vm.suggestedKind === "regression" ? "suggested: the cells are numbers" : "";
@@ -192,6 +198,7 @@ function onChange(ev){
   else if (id === "dd-target"){ f.target = idx(t.value); changed = "target"; }
   else if (t.name === "dd-kind"){ f.kind = t.value; changed = "kind"; }
   else if (id === "dd-qualifier") f.qualifier = idx(t.value);
+  else if (id === "dd-assay") f.assay = idx(t.value);
   else if (id === "dd-units") f.units = t.value === "?" ? null : t.value.slice(2);
   else if (t.name === "dd-transform") f.transform = t.value;
   else if (id === "dd-positive") f.positive = t.value === "" ? null : t.value;
