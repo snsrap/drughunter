@@ -590,6 +590,39 @@ button.info[aria-expanded=true]{background:var(--accent); border-color:var(--acc
   .mexplain .icol{overflow:visible}
 }
 
+/* ---------- activity cliffs: the form, the ranked pairs, the selected pair side by side ---------- */
+.clf .cbody{padding:10px 12px; display:flex; flex-direction:column; gap:8px}
+.clf.closed .cbody{display:none}
+.cform{display:flex; flex-wrap:wrap; gap:10px 14px; align-items:flex-end}
+.cform .fld{flex:1; min-width:11em}
+.clbody h4{font:600 12px/1.3 "IBM Plex Sans Condensed","IBM Plex Sans",sans-serif; margin:12px 0 3px}
+.clhead{margin:6px 0 0; font-size:12px; color:var(--ink-2)}
+.clnote.warn{color:var(--fail); font-weight:600}
+.cltab{max-height:34vh; overflow:auto; scrollbar-width:thin}
+.clrows th{position:sticky; top:0; background:var(--panel)}
+.clrows td{padding:2px 8px 2px 0}
+.clrows td.mono{text-align:left; font-weight:400}
+.clrow{color:var(--muted); font-size:11px}
+.clpick{padding:0 7px; line-height:1.5; min-width:2.2em}
+.clpick[aria-pressed="true"]{background:var(--ink); color:var(--bg); border-color:var(--ink)}
+.clcmp{border-top:1px solid var(--line); padding-top:6px}
+.clcmp h4{font:600 12px/1.3 "IBM Plex Sans Condensed","IBM Plex Sans",sans-serif; margin:0 0 4px}
+.clstat{display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-size:12px; color:var(--ink-2)}
+.cllabel{font:600 10px "IBM Plex Mono",ui-monospace,monospace; letter-spacing:.08em; text-transform:uppercase;
+  padding:1px 6px; border:1px solid var(--line-2); border-radius:2px}
+.clfigs{display:flex; flex-wrap:wrap; gap:10px; margin-top:6px}
+.clfigs figure{flex:1 1 280px; min-width:0; margin:0; border:1px solid var(--line); border-radius:3px; padding:4px}
+.clsvg svg{display:block; width:100%; height:auto; max-height:260px}
+.clfigs figcaption{font-size:11px; color:var(--ink-2); text-align:center}
+.clmodel{max-width:22em; margin-top:8px}
+.clmv{font-size:12px}
+.clmv ul{margin:3px 0 3px 1.2em; padding:0}
+.clflag{margin:4px 0 0; font-weight:600}
+.clflag.ok{color:var(--ink-2); font-weight:500}
+@media (max-width:900px){
+  .cltab{max-height:none}
+  .clfigs figure{flex-basis:100%}
+
 /* ---------- similar molecules, in the ligand detail ---------- */
 .mdetail .simsec{margin-top:10px; padding-top:4px; border-top:1px solid var(--line)}
 .simsec .simhead{margin:2px 0 6px}

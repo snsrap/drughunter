@@ -27,6 +27,7 @@ from pathlib import Path
 
 from . import __version__
 from .buffer import StructureBuffer
+from .cliffs import Cliffs
 from .config import (
     Settings,
     default_dataset_root,
@@ -162,6 +163,7 @@ def build_service(settings: Settings, work_root: Path) -> ViewerService:
             else None
         ),
         similarity=similarity,
+        cliffs=Cliffs(ligands, datasets, similarity, work_root / "cliffs", experiments=experiments),
         space=SpaceMap(ligands, datasets, similarity),
     )
 
@@ -272,6 +274,8 @@ def main(argv: list[str] | None = None) -> int:
             service.training.shutdown()
         if service is not None and service.predictions is not None:
             service.predictions.shutdown()
+        if service is not None and service.cliffs is not None:
+            service.cliffs.shutdown()
         if service is not None and service.similarity is not None:
             service.similarity.shutdown()
         if not settings.work_root:

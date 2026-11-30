@@ -284,6 +284,48 @@ the neighbour and pair queries refuse; fingerprints are still prepared) and 200,
 per pair query (about 14 s), which completes up to 20,000 structures and answers `incomplete`
 between 20,000 and 40,000. At most 5,000 pairs are returned per query (default 500).
 
+## Activity cliffs
+
+`ligandbench.cliff_definition` owns the fingerprint cliff definition (contract C7 of the SAR analysis
+milestone; issue #33). It is plain Python with no RDKit, so the matched-molecular-pair work of #5 imports
+`sali`, `Thresholds` and the eligibility rules from it instead of restating them. A cliff is a pair of
+different structures with ECFP4 Tanimoto similarity >= `min_similarity` and an activity difference
+`|delta| >= min_delta` between **exact** measurements in the **same assay** and scale; the pair is ranked by
+`SALI = |delta| / (1 - similarity)`. `ligandbench cliffs DIR [--fingerprints FP --pairs F]` applies it to a
+fingerprint set and a threshold-pair answer (the pair query's output: candidate pairs are every pair at the
+threshold, not the top-k lists) and prints the ranked list, the thresholds and the definition version.
+
+- **Defaults, recorded with every result.** `min_delta` 2 log units for a pActivity target (the `pki`
+  transform, or units that read `p<Name>`); a non-pActivity scale has no default and the answer is
+  `needs_threshold`. `min_similarity` 0.55. Measured on the 106-compound HIV-1 protease test set
+  (`tests/ligandbench/data`, pKi, one series, 5,565 pairs, median pair similarity 0.40): pairs below 0.55 are
+  mostly series mates rather than near analogues; at 0.4 there are 2,796 pairs and 822 with |delta| >= 2, at
+  0.55 1,151 and 207, at 0.7 362 and 31, at 0.8 134 and 7. One congeneric set is a weak basis, so the value is
+  a default the page shows and lets you change, not a claim.
+- **Eligibility (C1-C3).** Only exact measurements of one regression target, same units, same assay, of
+  distinct canonical structures; replicates are one compound (their median). Excluded pairs are counted by
+  reason: `censored`, `no_measurement`, `blank_assay`, `different_assay`, `different_units`, `no_activity`. An
+  undeclared assay (`assay_undeclared`) and a dataset with no target (`no_target`) return the reason and no pairs.
+- **Similarity-1 pairs (C3).** Different structures with the same fingerprint are `indistinguishable`: listed with
+  their delta, ranked by |delta|, no SALI. Pairs of one canonical structure (`same_structure`, and the
+  `replicated` structures with several rows) are excluded from cliffs and listed for data quality.
+- **Classification** replaces the difference with "label flips between near neighbours" (same similarity, labels
+  differ), ranked by similarity; `ready_labels`.
+- **Limits are never silent.** The display `limit` (default 50, at most 500) applies after ranking and
+  `counts.cliffs` is the total. `candidates` carries the pair query's `total_qualifying`, `truncated` (the query
+  returns at most 5,000 pairs, most similar first, so lower-similarity qualifying pairs are not examined) and
+  `incomplete` (the work limit stopped the search).
+
+`ligandbench mcs [--out DIR] [--timeout S] -- SMILES SMILES` compares one pair with `rdFMCS` (`ligandbench.mcs`):
+atoms by element, bonds by order, rings only to rings, complete rings only, no valence or chirality matching
+(`settings` is recorded in the answer and in the cache key). The molecules are read from the stored canonical
+SMILES, lower row id first; the substructure's matches are listed without uniquifying and the lexicographically
+smallest index tuple is taken in each, so the atom correspondence is deterministic. RDKit's timeout (default
+5 s, whole seconds, at most 60) returns the best common substructure so far: `status: "partial"`; nothing found
+is `"none"`. It runs on demand for one pair, never for a list. Drawings highlight the atoms outside the common
+substructure and use plain shapes (they pass the page's `safeSvg`). With `--out` the undecorated drawings are
+written first (`plain.json`), so a pair whose child process had to be killed can still be shown.
+
 ### Chemical-space layout
 
 `ligandbench space FP [--seed N] [--max-fit M]` (`ligandbench.space.layout`) lays a prepared

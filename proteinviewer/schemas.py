@@ -1076,3 +1076,67 @@ class SpaceMatchRequest:
 
 
 __all__ += ["SpaceLayoutRequest", "SpaceColourRequest", "SpaceMatchRequest", "SPACE_MODES"]
+
+
+# -- activity cliffs (routes under /api/dataset/cliffs) -----------------------------------
+
+
+@dataclass(frozen=True)
+class CliffsRequest:
+    """``POST /api/dataset/cliffs``: the ranked cliff list. Lowering ``min_similarity`` is a
+    new threshold-pair query; ``limit`` is applied after ranking.
+    """
+
+    dataset_id: str
+    min_similarity: float | None
+    min_delta: float | None
+    limit: int | None
+
+    @classmethod
+    def parse(cls, p: Mapping[str, Any]) -> CliffsRequest:
+        dataset_id = validate.text(p, "dataset_id")
+        if not dataset_id:
+            raise BadRequest("name the dataset")
+
+        def given(key: str) -> bool:
+            return p.get(key) not in (None, "")
+
+        return cls(
+            dataset_id,
+            validate.number(p, "min_similarity", 0.0, lo=0.0, hi=1.0)
+            if given("min_similarity")
+            else None,
+            validate.number(p, "min_delta", 0.0, lo=0.0) if given("min_delta") else None,
+            validate.integer(p, "limit", 50, lo=1, hi=500) if given("limit") else None,
+        )
+
+
+@dataclass(frozen=True)
+class CliffPairRequest:
+    """``POST /api/dataset/cliffs/compare`` (and ``GET .../models``): two rows of a dataset."""
+
+    dataset_id: str
+    row_a: int
+    row_b: int
+    timeout: float | None
+
+    @classmethod
+    def parse(cls, p: Mapping[str, Any]) -> CliffPairRequest:
+        dataset_id = validate.text(p, "dataset_id")
+        if not dataset_id:
+            raise BadRequest("name the dataset")
+        if p.get("row_a") in (None, "") or p.get("row_b") in (None, ""):
+            raise BadRequest("name the two rows (row_a, row_b)")
+        a = validate.integer(p, "row_a", 0, lo=0)
+        b = validate.integer(p, "row_b", 0, lo=0)
+        if a == b:
+            raise BadRequest("a pair is two different rows")
+        timeout = (
+            validate.number(p, "timeout", 5.0, lo=0.001, hi=60.0)
+            if p.get("timeout") not in (None, "")
+            else None
+        )
+        return cls(dataset_id, a, b, timeout)
+
+
+__all__ += ["CliffsRequest", "CliffPairRequest"]

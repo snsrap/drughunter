@@ -56,6 +56,9 @@ ALLOWED = {
     "rowquery": {"errors"},
     # Pure: rows, sets and metadata in, CSV bytes and a sidecar out.
     "export": {"assay"},
+    # The cliff list and one pair's comparison: the similarity service's answers and the
+    # prediction sets' layout, through whatever tool and stores it is handed.
+    "cliffs": {"errors", "assay", "export", "training"},
     # Pure: neighbour entries, rows and kept predictions in, the molecule detail's view out.
     "neighbourhood": {"assay", "export"},
     "schemas": {"errors", "validate"},
@@ -66,7 +69,16 @@ ALLOWED = {
     "server": SHARED
     | ADAPTERS
     | STORES
-    | {"service", "web", "predictions", "explanations", "similarity", "space", "__init__"},
+    | {
+        "service",
+        "web",
+        "predictions",
+        "explanations",
+        "similarity",
+        "cliffs",
+        "space",
+        "__init__",
+    },
     "__main__": {"server"},
     "__init__": set(),
 }
@@ -161,7 +173,7 @@ class LayeringTest(unittest.TestCase):
                     self.assertNotIn("rdkit", arg.lower(), module_name(path))
 
     def test_the_similarity_service_reaches_ligandbench_only_as_a_command(self):
-        for name in ("similarity", "assay"):
+        for name in ("similarity", "assay", "cliffs"):
             internal, external = imports(PKG / (name + ".py"))
             self.assertNotIn("ligandbench", internal | external, name)
 

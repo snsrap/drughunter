@@ -1113,6 +1113,31 @@ The assay configuration of a dataset is read in one place, `proteinviewer.assay.
 "undeclared", column, n_blank}`. A dataset resolved before assays existed has no entry in its
 `dataset.json` and reads as `undeclared`; nothing rewrites it.
 
+## Activity cliffs
+
+`proteinviewer/cliffs.py` serves the cliff list and one pair's comparison; the definition and the chemistry are
+`ligandbench` ([ligandbench.md](ligandbench.md#activity-cliffs)), run as commands. The list is made from the
+similarity service's threshold-pair query, asked for the minimum similarity (so a cliff outside both molecules'
+top-k lists is not lost), and handed to `ligandbench cliffs`; every result carries `identity` (dataset hash,
+assay configuration, versions, the fingerprint and pair keys). Asking again is cheap: the pair query is cached.
+
+| Route | Does |
+| --- | --- |
+| `POST /api/dataset/cliffs` `{dataset_id, min_similarity?, min_delta?, limit?}` | `state: "done"` with `result`, or `preparing` / `searching` with the similarity `job` (ask again), or `error`. A refusal (`no_target`, `assay_undeclared`, `needs_threshold`) is a `done` result with `status` and `reason` and starts no query. Lowering `min_similarity` is a new pair query. |
+| `POST /api/dataset/cliffs/compare` `{dataset_id, row_a, row_b, timeout?}` | Start the common-substructure comparison of two rows (a cancellable job; at most 2 at once; the same pair joins the running job; a finished `complete` or `none` answer is kept, `cache: "hit"`). `timeout` is RDKit's, default 5 s, at most 60. |
+| `GET /api/dataset/cliffs/compare?id=` | The job's progress; a finished one carries `result` (`status`: `complete`, `partial`, `none`, or `no_highlight`). |
+| `POST /api/dataset/cliffs/compare/cancel` `{id}` | Kill the job's process group. |
+| `GET /api/dataset/cliffs/models?dataset_id=&row_a=&row_b=` | Each kept model's predictions for the pair beside the measurements (contract C5). |
+
+A comparison that RDKit's timeout stops returns its best result so far as `partial`. One that does not stop at
+all is killed after `timeout` plus 10 s and answers `no_highlight` with the undecorated drawings. The model
+overlay compares a prediction with the pair's measurements only if the model's target, units and transform
+match, the measurements are exact and both predictions succeeded; then `misses` is true when the predicted
+difference is less than half the measured one or has the wrong sign. The wording is agreement with the data,
+not performance. The model's registry record keeps only the hash of its training dataset, not its structure
+keys, so `training_data` says it cannot be stated (it never says "held out"); a record that gains
+`training_structure_keys` is matched by canonical structure.
+
 ## Chemical-space map
 
 `proteinviewer/space.py` keeps two separate answers beside the prepared fingerprints

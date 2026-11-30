@@ -116,6 +116,17 @@ export function deletePredictions(datasetId, key){ return post("/api/dataset/pre
    only and kept by the server. */
 export function explainRow(body){ return post("/api/dataset/explain", body); }
 
+/* Activity cliffs. The list: POST answers `state` preparing or searching (with the similarity job)
+   until it is made, then done with a result; ask again to follow it. One pair's comparison is a
+   job of its own: start, poll, cancel. The model overlay is read for a pair on request. */
+export function cliffs(body){ return post("/api/dataset/cliffs", body); }
+export function startCliffCompare(body){ return post("/api/dataset/cliffs/compare", body); }
+export function cliffCompareProgress(id){ return request("/api/dataset/cliffs/compare?id=" + encodeURIComponent(id)); }
+export function cancelCliffCompare(id){ return post("/api/dataset/cliffs/compare/cancel", {id}); }
+export function cliffModels(datasetId, a, b){
+  return request("/api/dataset/cliffs/models?dataset_id=" + encodeURIComponent(datasetId) + "&row_a=" + a + "&row_b=" + b);
+}
+
 /* The chemical-space map. Fingerprints are prepared once (a job, shared with the similarity service):
    POST prepare answers {state: "done"} when they are kept, or a job to poll. Then the layout (kept by the
    server), its colours (kept apart, one answer per mode and prediction set), and which points the

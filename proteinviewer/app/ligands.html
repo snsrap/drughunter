@@ -170,6 +170,36 @@
       <div class="sbody" id="sum-body" aria-busy="false"></div>
     </section>
 
+    <!-- Activity cliffs: pairs of near-identical structures with very different activity, ranked
+         (SALI), and for the selected pair the two structures side by side with the atoms that
+         differ highlighted. Needs the dataset and its declared assay; nothing else.
+         features/cliffs.js. -->
+    <section class="gtab clf" id="cl-panel" hidden aria-label="Activity cliffs">
+      <div class="hd">
+        <button class="btn tog" type="button" id="cl-tog" aria-expanded="true" aria-controls="cl-main"
+                aria-label="Collapse the cliffs panel">&#9662;</button>
+        <span class="eyebrow">Activity cliffs</span>
+        <span class="eyebrow" id="cl-n"></span>
+      </div>
+      <div class="cbody" id="cl-main">
+        <form class="cform" id="cl-form" novalidate>
+          <label class="fld"><span class="eyebrow">Minimum similarity</span>
+            <input type="text" id="cl-sim" inputmode="decimal" autocomplete="off" spellcheck="false"
+                   placeholder="0.55 (default)" aria-describedby="cl-msg"></label>
+          <label class="fld"><span class="eyebrow">Minimum difference</span>
+            <input type="text" id="cl-delta" inputmode="decimal" autocomplete="off" spellcheck="false"
+                   placeholder="2 (default for pActivity)" aria-describedby="cl-msg"></label>
+          <label class="fld"><span class="eyebrow">Show top</span>
+            <select id="cl-limit"><option value="25">25</option><option value="50" selected>50</option>
+              <option value="100">100</option><option value="250">250</option><option value="500">500</option></select></label>
+          <button class="btn solid" type="submit" id="cl-go">Find cliffs</button>
+        </form>
+        <p class="pdbq-msg" id="cl-msg" aria-live="polite"></p>
+        <div class="clbody" id="cl-result" aria-busy="false"></div>
+        <aside class="clcmp" id="cl-compare" hidden aria-label="Selected pair"></aside>
+      </div>
+    </section>
+
     <!-- The open dataset's molecules grouped by Murcko scaffold (the dashboard's policy), with
          per-series statistics and, for an opened series, its R-group table. Needs the dataset and
          nothing else. features/series.js. -->
