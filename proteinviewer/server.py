@@ -43,6 +43,7 @@ from .predictions import Predictions
 from .prep import QuickPrep
 from .project import ProjectStore
 from .service import API_VERSION, ViewerService
+from .similarity import Similarity
 from .training import Training
 from .web import LOOPBACK, Api, Handler
 
@@ -158,6 +159,7 @@ def build_service(settings: Settings, work_root: Path) -> ViewerService:
             if experiments is not None
             else None
         ),
+        similarity=Similarity(ligands, datasets, work_root / "similarity"),
     )
 
 
@@ -267,6 +269,8 @@ def main(argv: list[str] | None = None) -> int:
             service.training.shutdown()
         if service is not None and service.predictions is not None:
             service.predictions.shutdown()
+        if service is not None and service.similarity is not None:
+            service.similarity.shutdown()
         if not settings.work_root:
             shutil.rmtree(work_root, ignore_errors=True)
     return 0

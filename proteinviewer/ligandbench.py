@@ -73,6 +73,7 @@ class Ligandbench:
             # What a cached explanation is made under: a bump of either is a new entry.
             "featuriser": self.info.get("featuriser", ""),
             "explain": self.info.get("explain", ""),
+            "similarity": self.info.get("similarity", ""),
             "python": self.python or "",
         }
 
@@ -325,6 +326,108 @@ class Ligandbench:
                     return json.load(fh)
             except (OSError, ValueError) as exc:
                 raise ToolFailed("ligandbench wrote no explanation: %s" % exc, self.name) from exc
+
+    # -- similarity --------------------------------------------------------
+    def similarity_unavailable(self) -> str | None:
+        """Why this installation cannot prepare fingerprints, or None when it can."""
+        if not self.available:
+            return "ligandbench does not run in %s (it needs RDKit)" % (
+                self.python or "this Python"
+            )
+        if "similarity" not in self.info:
+            return "this ligandbench cannot compare molecules (it predates the similarity service)"
+        return None
+
+    def similarity_versions(self) -> dict:
+        """What a similarity result is made under: ligandbench, RDKit, the service's own
+        version, the fingerprint settings and its declared limits. Part of every cache key.
+        """
+        info = self.info
+        return {
+            "ligandbench": info.get("version", ""),
+            "rdkit": info.get("rdkit", ""),
+            "similarity": info.get("similarity", ""),
+            "settings": info.get("similarity_settings", {}),
+            "limits": info.get("similarity_limits", {}),
+        }
+
+    def start_fingerprints(self, dataset_dir: str, out_dir: str) -> subprocess.Popen:
+        """Start ``ligandbench fingerprints`` for the ready dataset in ``dataset_dir``,
+        writing ``fingerprints.json`` into the existing ``out_dir``. The caller waits for
+        it and hands what it printed to :meth:`similarity_outcome`.
+        """
+        return self._start(self._cmd("fingerprints", dataset_dir, "--out", out_dir))
+
+    def start_pairs(
+        self, fingerprints: str, threshold: float, max_results: int, work_limit: int
+    ) -> subprocess.Popen:
+        """Start ``ligandbench pairs`` over a prepared ``fingerprints.json``."""
+        return self._start(
+            self._cmd(
+                "pairs",
+                fingerprints,
+                "--threshold",
+                repr(float(threshold)),
+                "--max-results",
+                str(int(max_results)),
+                "--work-limit",
+                str(int(work_limit)),
+            )
+        )
+
+    def neighbours(self, fingerprints: str, row_ids: Sequence[int], k: int) -> dict:
+        """The ranked neighbours of rows of a prepared set (one short command)."""
+        args: list[str] = []
+        for rid in row_ids:
+            args += ["--row-id", str(int(rid))]
+        return self._call(self._cmd("neighbours", fingerprints, "--k", str(int(k)), *args))
+
+    def similarity_outcome(
+        self, command: str, returncode: int | None, stdout: str, stderr: str
+    ) -> dict:
+        """What a finished similarity command printed, as a dict. Anything else raises in
+        the words of ``_call``: exit 2 is the user's problem, 3 a missing tool, and a
+        crash, a signal or output that is not JSON a failure of the tool's.
+        """
+        out = _last_json_object(stdout)
+        tail = output_tail(subprocess.CompletedProcess([], returncode or 0, stdout, stderr))
+        if returncode is not None and returncode < 0:
+            raise ToolFailed(
+                "ligandbench %s was killed by signal %d. %s" % (command, -returncode, tail),
+                self.name,
+            )
+        if out is None:
+            raise ToolFailed(
+                "ligandbench %s printed no result (exit %s): %s" % (command, returncode, tail),
+                self.name,
+            )
+        if returncode == 0:
+            return out
+        message = out.get("error") or tail
+        if returncode == 2:
+            raise BadRequest(message)
+        if returncode == 3:
+            raise ToolUnavailable(message, self.name)
+        raise ToolFailed(message, self.name)
+
+    def _start(self, cmd: list[str]) -> subprocess.Popen:
+        """A child in a group of its own, held to one thread, for a job that can be cancelled."""
+        self._require()
+        env = dict(os.environ)
+        for var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+            env[var] = "1"
+        try:
+            return subprocess.Popen(
+                cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                env=env,
+                start_new_session=True,
+            )
+        except OSError as exc:
+            raise ToolFailed("ligandbench could not be started: %s" % exc, self.name) from exc
 
     # -- plumbing ----------------------------------------------------------
     def _require(self) -> None:
