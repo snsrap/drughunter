@@ -88,7 +88,7 @@ class Explanations:
         with self.experiments.lease(experiment_id) as run_dir:
             path = self._path(experiment_id, key)
             cached = self._read(path)
-            if cached is not None:
+            if cached is not None and self._usable(cached):
                 return {**cached, "cache": "hit", "key": key}
             result = self.tool.explain(str(run_dir), smiles)
             if not isinstance(result, dict) or "classes" not in result:
@@ -124,9 +124,19 @@ class Explanations:
         return out if isinstance(out, dict) else None
 
     @staticmethod
+    def _usable(entry: dict) -> bool:
+        """A kept entry is served only if it is whole: a damaged one is made again."""
+        classes = entry.get("classes")
+        return (
+            isinstance(classes, list)
+            and bool(classes)
+            and all(isinstance(c, dict) and c.get("svg") for c in classes)
+        )
+
+    @staticmethod
     def _write(path: Path, result: dict) -> None:
         # A cache that cannot be written is a miss next time, not a failed request.
-        with contextlib.suppress(OSError):
+        with contextlib.suppress(OSError, ValueError, TypeError):
             path.parent.mkdir(parents=True, exist_ok=True)
             tmp = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
             tmp.write_text(json.dumps(result, allow_nan=False), encoding="utf-8")

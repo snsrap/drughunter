@@ -18,7 +18,9 @@ export const ALLOCATION_NOTE =
    contribution reads as a push up or down. */
 export function signed(v, digits = 3){
   if (typeof v !== "number" || !isFinite(v)) return "—";
-  const t = Math.abs(v) < 0.5 * Math.pow(10, -digits) ? 0 : v;
+  /* A small but real value is shown in exponent form rather than as +0.000. */
+  if (v !== 0 && Math.abs(v) < 0.5 * Math.pow(10, -digits)) return (v > 0 ? "+" : "−") + Math.abs(v).toExponential(1);
+  const t = v;
   return (t > 0 ? "+" : t < 0 ? "−" : "") + Math.abs(t).toFixed(digits);
 }
 export const plain = (v, digits = 3) => typeof v === "number" && isFinite(v) ? v.toFixed(digits) : "—";
@@ -44,7 +46,7 @@ export function classOptions(ex){
 export function pickClass(ex, wanted){
   const blocks = ex.classes || [];
   if (!blocks.length) return null;
-  const hit = blocks.find(c => c.class === wanted);
+  const hit = blocks.find(c => String(c.class) === String(wanted));
   if (hit) return hit;
   if (ex.kind === "multiclass"){
     const p = (ex.prediction && ex.prediction.probabilities) || {};
@@ -94,7 +96,7 @@ export function accounting(ex, cls){
   const top = Math.max(0, ...rows.filter(r => r.key !== "base").map(r => Math.abs(r.value)));
   return {rows: rows.map(r => Object.assign({text: r.key === "base" ? plain(r.value) : signed(r.value),
             bar: r.key === "base" || !top ? null : r.value / top}, r)),
-          total: sum, totalText: plain(sum), margin: cls.raw_margin, tolerance: ex.tolerance, unit: unitOf(ex)};
+          total: sum, totalText: plain(sum), margin: cls.raw_margin, tolerance: cls.tolerance !== undefined ? cls.tolerance : ex.tolerance, unit: unitOf(ex)};
 }
 
 export const fragmentRows = cls => (cls.fragments || []).map(f => ({

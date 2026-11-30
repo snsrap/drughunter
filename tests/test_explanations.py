@@ -110,7 +110,6 @@ def test_the_request_is_validated():
         )
     with pytest.raises(BadRequest):
         ExplainRequest.parse({"dataset_id": "d", "row_id": 1, "experiment_id": "nope"})
-    assert Conflict  # imported for the unavailable-server case below
 
 
 def test_a_server_without_explanations_says_so(rig):
@@ -155,3 +154,13 @@ def test_a_missing_or_empty_row_id_is_refused_not_read_as_row_zero():
         with pytest.raises(BadRequest):
             ExplainRequest.parse({**ok, "row_id": bad})
     assert ExplainRequest.parse({**ok, "row_id": 0}).row_id == 0
+
+
+def test_a_damaged_kept_entry_is_made_again(rig, made):
+    ds, exp = rig.dataset(), rig.register(made["run_a"], "m")
+    row = a_row(rig, ds)
+    first = ask(rig, ds, row, exp)
+    path = rig.explanations._path(exp, first["key"])
+    path.write_text('{"classes": []}', encoding="utf-8")
+    again = ask(rig, ds, row, exp)
+    assert again["cache"] == "miss" and rig.explanations.computed == 2

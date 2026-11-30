@@ -25,6 +25,7 @@ let models = {status: "idle", items: [], error: ""};   /* idle | loading | ready
 let choice = "";
 let timer = null;
 let notice = null;                    /* {text, err}: what happened to the last removal or read */
+let shownFor = null;                  /* the dataset the folds below were opened for */
 let showNote = false, showSets = false;   /* the long note and the kept sets are behind buttons */
 
 const info = err => ({message: err && err.message, status: err && err.status, stale: err instanceof api.StaleServerError});
@@ -188,6 +189,7 @@ export function render(st){
   const ds = st.dataset.ready, box = $("pr-panel");
   box.hidden = !ds || !st.mol.query;
   if (box.hidden) return;
+  if (ds.dataset_id !== shownFor){ shownFor = ds.dataset_id; showNote = showSets = false; }   /* each dataset starts folded */
   const opts = options(), view = P.panelState(task), gate = P.canStart(ds, choice, opts, task);
 
   const sel = $("pr-model"), optHtml = "<option value=''>" + (models.status === "loading" ? "Reading the registry…" : opts.length ? "Choose a model…" : "No model registered") + "</option>" +
