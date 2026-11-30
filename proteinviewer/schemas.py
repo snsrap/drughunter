@@ -992,3 +992,87 @@ class SeriesRgroupsRequest:
 
 def _series_min_size(p: Mapping[str, Any]) -> int:
     return validate.integer(p, "min_size", 3, lo=2, hi=1000)
+
+
+# -- the chemical-space map (space.py; routes under /api/dataset/space) ---------------------
+
+
+@dataclass(frozen=True)
+class SpaceLayoutRequest:
+    """``POST /api/dataset/space``: the layout of a dataset's prepared fingerprints.
+
+    ``seed`` (0 when left out) chooses the sample the axes are fitted on above the fit
+    bound; ``max_fit`` may lower that bound, never raise it.
+    """
+
+    dataset_id: str
+    seed: int
+    max_fit: int | None
+
+    @classmethod
+    def parse(cls, p: Mapping[str, Any]) -> SpaceLayoutRequest:
+        dataset_id = validate.text(p, "dataset_id")
+        if not dataset_id:
+            raise BadRequest("name the dataset")
+        has_fit = p.get("max_fit") not in (None, "")
+        return cls(
+            dataset_id,
+            _seed(p),
+            validate.integer(p, "max_fit", 3, lo=3) if has_fit else None,
+        )
+
+
+SPACE_MODES = ("target", "prediction", "residual")
+
+
+@dataclass(frozen=True)
+class SpaceColourRequest:
+    """``POST /api/dataset/space/colour``: the colours of a layout's points, by the target,
+    a model's prediction or its residual. A prediction or residual names the set of
+    predictions (which names the model); it is its own answer with its own scale.
+    """
+
+    dataset_id: str
+    layout: str
+    mode: str
+    prediction_set: str
+
+    @classmethod
+    def parse(cls, p: Mapping[str, Any]) -> SpaceColourRequest:
+        dataset_id = validate.text(p, "dataset_id")
+        layout = validate.text(p, "layout")
+        if not dataset_id or not layout:
+            raise BadRequest("name the dataset and the layout")
+        return cls(
+            dataset_id,
+            layout,
+            validate.choice(p, "mode", SPACE_MODES, "target"),
+            validate.text(p, "prediction_set"),
+        )
+
+
+@dataclass(frozen=True)
+class SpaceMatchRequest:
+    """``POST /api/dataset/space/match``: which points of a layout hold a row the grid's
+    filter keeps (``filters`` as ``/api/dataset/rows`` takes them).
+    """
+
+    dataset_id: str
+    layout: str
+    filters: tuple[Mapping[str, Any], ...]
+
+    @classmethod
+    def parse(cls, p: Mapping[str, Any]) -> SpaceMatchRequest:
+        dataset_id = validate.text(p, "dataset_id")
+        layout = validate.text(p, "layout")
+        if not dataset_id or not layout:
+            raise BadRequest("name the dataset and the layout")
+        filters = p.get("filters") or []
+        if not isinstance(filters, (list, tuple)) or not all(
+            isinstance(f, Mapping) for f in filters
+        ):
+            raise BadRequest("filters must be a list of {key, op, value}")
+        return cls(dataset_id, layout, tuple(MappingProxyType(dict(f)) for f in filters))
+
+
+__all__ += ["SpaceLayoutRequest", "SpaceColourRequest", "SpaceMatchRequest", "SPACE_MODES"]

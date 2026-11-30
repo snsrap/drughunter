@@ -116,6 +116,14 @@ export function deletePredictions(datasetId, key){ return post("/api/dataset/pre
    only and kept by the server. */
 export function explainRow(body){ return post("/api/dataset/explain", body); }
 
+/* The chemical-space map. Fingerprints are prepared once (a job, shared with the similarity service):
+   POST prepare answers {state: "done"} when they are kept, or a job to poll. Then the layout (kept by the
+   server), its colours (kept apart, one answer per mode and prediction set), and which points the
+   grid's filter keeps. */
+export function spaceLayout(datasetId){ return post("/api/dataset/space", {dataset_id: datasetId}); }
+export function spaceColour(body){ return post("/api/dataset/space/colour", body); }
+export function spaceMatch(body){ return post("/api/dataset/space/match", body); }
+
 /* Similar molecules: the dataset's fingerprints (prepared once, as a job the server owns) and one
    row's neighbours with what was measured and predicted for them. */
 export function similarityStatus(id){ return request("/api/dataset/similarity?id=" + encodeURIComponent(id)); }

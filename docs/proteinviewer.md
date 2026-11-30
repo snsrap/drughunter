@@ -1112,3 +1112,31 @@ The assay configuration of a dataset is read in one place, `proteinviewer.assay.
 (`ViewerService.dataset_assay(dataset_id)` for a dataset id): `{kind: "column" | "single" |
 "undeclared", column, n_blank}`. A dataset resolved before assays existed has no entry in its
 `dataset.json` and reads as `undeclared`; nothing rewrites it.
+
+## Chemical-space map
+
+`proteinviewer/space.py` keeps two separate answers beside the prepared fingerprints
+(`similarity/<fingerprint key>/space/`): the **layout** (`layout-<key>.json`: ligandbench's PCA, see
+[ligandbench.md](ligandbench.md#chemical-space-layout)) and, apart from it, the **colours**
+(`colour-<key>.json`). The layout key is a hash of the fingerprint key (dataset hash, assay
+configuration, fingerprint settings and versions), the seed, the fit bound and the layout's own
+versions; the colour key adds the layout, the mode and, for a prediction or residual, the prediction
+set (its key names the experiment and model checksum), its creation time and the model's target. A
+colouring carries its own scale and legend data, so switching model never reuses another model's
+colours or residual range. The map needs only the prepared fingerprints (409 until they are), not a
+pairwise job, so it works above the pairwise size limit.
+
+| Route | Answer |
+| --- | --- |
+| `POST /api/dataset/space` `{dataset_id, seed?, max_fit?}` | The layout (kept; `cache: "hit"` or `"miss"`): `status` `ok` or `degenerate` (with `message`), `x`/`y`/`row_id`/`row_ids`, `variance_explained`, `n_fitted`, `n_projected`, `sampled`, `seed`, `fitted_row_ids`. `max_fit` may lower the declared bound, never raise it. |
+| `POST /api/dataset/space/colour` `{dataset_id, layout, mode, prediction_set?}` | `mode` is `target`, `prediction` or `residual` (the last two name a set kept for the dataset). `state` is one letter per point (`v` value, `c` censored bound, `m` missing, `x` not comparable), `value`, `notes`, `scale` (`min`, `max`, `diverging`) computed from exact values only, `classes` for a classification, `n_points`, `caveat`. `available: false` with a `reason` for no target or a residual that is not comparable (C5). |
+| `POST /api/dataset/space/match` `{dataset_id, layout, filters}` | Which points hold a row the grid's filter keeps (`matched` point indices, or `all`); the page dims the rest and removes none. |
+
+Replicates of one structure are one point (C3): their exact values are aggregated to the median only
+within one declared assay; otherwise the point is `x`, not comparable, and says why. A bound never
+enters the scale. The page (`features/space.js`, logic in `model/space.js`) opens closed, so nothing
+is prepared for a map nobody looks at. Hover draws the structure and lists every molecule at an
+overlapping position; a click, or Enter on the keyboard-focused point (arrow keys), opens the row the
+grid's own card opens (a structure of several rows opens its lowest row id). The palettes are
+viridis (continuous), blue-white-orange (residual) and Okabe-Ito (classes). The browser check is
+`npm run e2e:space`.

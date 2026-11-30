@@ -63,6 +63,9 @@ from .schemas import (
     SimilarityNeighboursRequest,
     SimilarityPairsRequest,
     SimilarMoleculesRequest,
+    SpaceColourRequest,
+    SpaceLayoutRequest,
+    SpaceMatchRequest,
     SuperposeRequest,
     TrainingQuery,
     TrainingStartRequest,
@@ -421,6 +424,7 @@ class ViewerService:
         predictions: Any = None,
         explanations: Any = None,
         similarity: Any = None,
+        space: Any = None,
     ):
         self.version = version
         self.training = training
@@ -432,6 +436,9 @@ class ViewerService:
         # Fingerprints, neighbours and threshold pairs, cached background jobs
         # (similarity.py); None without a dataset directory.
         self.similarity = similarity
+        # The chemical-space map: a layout of the prepared fingerprints and its colours
+        # (space.py); None without a dataset directory.
+        self.space = space
         # None when the registry could not be opened; then the experiment routes
         # answer 503 with ``experiments_error`` and nothing else is affected.
         self.experiments = experiments
@@ -1698,6 +1705,49 @@ class ViewerService:
 
     def similarity_cancel(self, req: SimilarityJobQuery) -> dict:
         return self._similarity().cancel(req.job_id)
+
+    # -- the chemical-space map -------------------------------------------------------
+    def _space(self):
+        if self.space is None:
+            raise Conflict("the map is not available: this server has no dataset directory")
+        return self.space
+
+    def space_layout(self, req: SpaceLayoutRequest) -> dict:
+        """The layout of a dataset's prepared fingerprints (kept; made once). Not bounded
+        by the pairwise size limit: it needs the fingerprints and nothing pairwise.
+        """
+        self._store().get(req.dataset_id)
+        return self._space().layout(req.dataset_id, req.seed, req.max_fit)
+
+    def space_colour(self, req: SpaceColourRequest) -> dict:
+        """The colours of a layout's points by target, prediction or residual."""
+        self._store().get(req.dataset_id)
+        return self._space().colour(
+            req.dataset_id, req.layout, req.mode, req.prediction_set or None
+        )
+
+    def space_match(self, req: SpaceMatchRequest) -> dict:
+        """Which points of a layout hold a row the grid's filter keeps. The map dims the
+        rest; it never removes a point. Filters are the ones ``dataset_rows`` takes.
+        """
+        store = self._store()
+        meta = store.get(req.dataset_id)
+        if not req.filters:
+            return self._space().structures_matching(req.dataset_id, req.layout, None)
+        extra, _ = self._prediction_columns(meta)
+        columns = rowquery.schema(meta, extra)
+        all_rows = store.rows(req.dataset_id)
+        matched, _total = rowquery.run(
+            columns,
+            all_rows,
+            filters=rowquery.parse_filters(columns, req.filters),
+            sort=rowquery.parse_sort(columns, None),
+            offset=0,
+            limit=len(all_rows),
+        )
+        return self._space().structures_matching(
+            req.dataset_id, req.layout, [r["row_id"] for r in matched]
+        )
 
     def similarity_molecule(self, req: SimilarMoleculesRequest) -> dict:
         """One row's nearest neighbours with what was measured and predicted for them

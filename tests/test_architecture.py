@@ -43,6 +43,9 @@ ALLOWED = {
     # Fingerprint, neighbour and threshold-pair jobs: files and states, through whatever
     # tool and store it is handed.
     "similarity": {"errors", "assay", "training"},
+    # The map: layouts and colours kept beside the fingerprints; reads rows and predictions,
+    # knows no molecule.
+    "space": {"errors", "assay", "export"},
     # Series view: cache keys and files, and kept predictions joined to a table.
     "series": {"assay", "export"},
     "buffer": {"errors"},
@@ -63,7 +66,7 @@ ALLOWED = {
     "server": SHARED
     | ADAPTERS
     | STORES
-    | {"service", "web", "predictions", "explanations", "similarity", "__init__"},
+    | {"service", "web", "predictions", "explanations", "similarity", "space", "__init__"},
     "__main__": {"server"},
     "__init__": set(),
 }

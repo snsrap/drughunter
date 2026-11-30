@@ -44,6 +44,7 @@ from .prep import QuickPrep
 from .project import ProjectStore
 from .service import API_VERSION, ViewerService
 from .similarity import Similarity
+from .space import SpaceMap
 from .training import Training
 from .web import LOOPBACK, Api, Handler
 
@@ -109,6 +110,7 @@ def build_service(settings: Settings, work_root: Path) -> ViewerService:
     ligands = Ligandbench(settings.ligandbench_python)
     experiments, experiments_error = open_experiments(settings)
     datasets = DatasetStore(settings.dataset_root or default_dataset_root())
+    similarity = Similarity(ligands, datasets, work_root / "similarity")
     return ViewerService(
         buffer=StructureBuffer(work_root / "structures", settings.buffer_limit),
         pockets=pockets,
@@ -159,7 +161,8 @@ def build_service(settings: Settings, work_root: Path) -> ViewerService:
             if experiments is not None
             else None
         ),
-        similarity=Similarity(ligands, datasets, work_root / "similarity"),
+        similarity=similarity,
+        space=SpaceMap(ligands, datasets, similarity),
     )
 
 

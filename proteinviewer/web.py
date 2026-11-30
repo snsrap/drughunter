@@ -67,6 +67,9 @@ from .schemas import (
     SimilarityNeighboursRequest,
     SimilarityPairsRequest,
     SimilarMoleculesRequest,
+    SpaceColourRequest,
+    SpaceLayoutRequest,
+    SpaceMatchRequest,
     SuperposeRequest,
     TrainingQuery,
     TrainingStartRequest,
@@ -218,6 +221,16 @@ class Api:
             ),
             ("POST", "/api/dataset/similarity/cancel"): lambda r: s.similarity_cancel(
                 SimilarityJobQuery.parse(r.body)
+            ),
+            # The chemical-space map: layout, colours, filter match (space.py).
+            ("POST", "/api/dataset/space"): lambda r: s.space_layout(
+                SpaceLayoutRequest.parse(r.body)
+            ),
+            ("POST", "/api/dataset/space/colour"): lambda r: s.space_colour(
+                SpaceColourRequest.parse(r.body)
+            ),
+            ("POST", "/api/dataset/space/match"): lambda r: s.space_match(
+                SpaceMatchRequest.parse(r.body)
             ),
         }
 

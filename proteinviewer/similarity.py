@@ -410,6 +410,13 @@ class Similarity:
             raise NotFound("no such similarity job %r (it may have been forgotten)" % (job_id,))
         return job
 
+    def fingerprints_ready(self, dataset_id: str) -> tuple[str, dict, Path]:
+        """``(key, summary, directory)`` of a dataset's prepared fingerprints, for what is
+        built on them (the space map). ``Conflict`` while they are not prepared.
+        """
+        key, summary = self._need_fingerprints(dataset_id)
+        return key, summary, self._dir(dataset_id, key)
+
     def _prune(self) -> None:
         excess = len(self._jobs) - self.limit
         for job in list(self._jobs.values()):
