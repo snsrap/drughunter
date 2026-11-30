@@ -92,16 +92,23 @@ const B = await openCsv(noTarget);
 check("it has no target, and a selector for registered models", await page.locator("#pr-panel").isVisible() && (await tc("#mol-n")).includes("106"));
 await page.waitForFunction(() => document.querySelectorAll("#pr-model option").length > 1);
 const opt = (await page.locator("#pr-model option").allTextContents()).find(t => t.includes("HIV protease Ki")) || "";
-check("the model is listed with its name, id, family, target, units and labelled metric",
-  ["HIV protease Ki", "xgboost", "pKi", "regression", "RMSE (scaffold test)"].every(s => opt.includes(s)), opt);
+check("the option is the model's name and one labelled metric, short enough not to be cut off at 1400px",
+  opt.startsWith("HIV protease Ki — RMSE (scaffold test)") && opt.length < 60, opt);
+const optTitle = await page.locator("#pr-model option", { hasText: "HIV protease Ki" }).getAttribute("title");
+check("the rest (id, family, target, units) is its tooltip", ["xgboost", "pKi", "regression"].every(t => optTitle.includes(t)), optTitle);
 check("nothing is chosen for the user, and Predict is off until a model is", (await page.inputValue("#pr-model")) === "" && await page.locator("#pr-go").isDisabled());
-check("the action says it is the whole dataset, and a prediction is not a test", (await tc("#pr-go")) === "Predict entire dataset" && (await tc("#pr-note")).includes("not a test of the model"));
+check("the action says it is the whole dataset; the long note is behind an info control, a short caveat stays in view",
+  (await tc("#pr-go")) === "Predict entire dataset" && (await tc("#pr-note")).includes("not a test of the model") &&
+  await page.locator("#pr-note").isHidden() && (await tc("#pr-reason")).includes("estimates, not measurements"));
+await page.click("#pr-info");
+check("the info control shows the note", await page.locator("#pr-note").isVisible());
+await page.click("#pr-info");
 
 console.log("a job followed while another dataset is opened");
 const held = [];
-await page.route(u => u.pathname === "/api/dataset/predict" && !u.search.includes("zzz"), async route => {
-  if (route.request().method() === "GET") held.push(route); else await route.continue();
-});
+const isPoll = u => u.pathname === "/api/dataset/predict" && !u.search.includes("zzz");
+const hold = async route => { if (route.request().method() === "GET") held.push(route); else await route.continue(); };
+await page.route(isPoll, hold);
 await page.selectOption("#pr-model", { label: opt });
 await page.selectOption("#mol-size", "25");
 await page.click("#pr-go");
@@ -116,7 +123,7 @@ for (const r of held.splice(0)) await r.continue();      // B's job answers now
 await page.waitForTimeout(2500);
 check("the answer for B painted nothing on C: no prediction column, no status, no kept set",
   !(await sortOptions()).some(t => t.includes("predicted")) && (await tc("#pr-status")).trim() === "" && (await page.locator("#pr-sets li").count()) === 0);
-await page.unroute(() => true).catch(() => {});
+await page.unroute(isPoll, hold);
 
 console.log("the predictions are B's, however it is opened");
 await page.goto(BASE + "/ligands/" + B + "?profile=tiny");
@@ -132,7 +139,8 @@ check("the kept sets are behind one button that counts them",
 await page.click("#pr-sets-tog");
 check("the kept set is listed and can be removed", (await tc("#pr-sets")).includes("HIV protease Ki") && (await tc("#pr-sets")).includes("every row predicted"));
 await page.click("#pr-sets-tog");
-check("a card shows the model's name beside its prediction", (await page.locator(".mpred").count()) > 0 && (await tc(".mpred")).includes("HIV protease Ki"));
+check("a card shows the predicted value only, with the model's name in its tooltip",
+  (await page.locator(".mpred").count()) > 0 && /^≈ [\d.]+ pKi$/.test((await tc(".mpred")).trim()) && (await page.locator(".mpred").first().getAttribute("title")).includes("HIV protease Ki"));
 
 console.log("the ligand grid has room, with a model chosen and a prediction set kept");
 await page.selectOption("#pr-model", { label: opt });
@@ -237,6 +245,46 @@ check("closing brings the cards back, on the ligand last explained", await page.
 await page.locator("#mol-grid .mcard").first().click();
 check("selecting a ligand outside the inspector shows its explanation on request, not by itself",
   await page.locator("#ex-go").isVisible() && (await tc("#ex-go")).includes("Show the explanation") && (await page.locator("#ex-panel .exmap").count()) === 0 && explains().length === 2);
+
+console.log("the error column, the empty page and the keys");
+await page.goto(BASE + "/ligands?profile=tiny");
+await page.waitForFunction(() => document.getElementById("version").textContent.startsWith("v"), null, { timeout: 60000 });
+const reg = await page.evaluate(() => { const r = document.getElementById("reg-panel").getBoundingClientRect(), p = document.getElementById("ds-prompt").getBoundingClientRect();
+  return { top: r.top, bottom: r.bottom, left: r.left, pRight: p.right, h: innerHeight }; });
+check("with no dataset open, the registry is beside the prompt and in view", reg.left >= reg.pRight - 1 && reg.top < reg.h && reg.bottom <= reg.h + 1, JSON.stringify(reg));
+const T = await openCsv(withTarget);
+await page.waitForFunction(() => document.querySelectorAll("#pr-model option").length > 1);
+await page.selectOption("#pr-model", { label: opt });
+await page.click("#pr-go");
+await page.waitForFunction(() => [...document.querySelectorAll("#mol-sort-key option")].some(o => /predicted/.test(o.textContent)), null, { timeout: 120000 });
+const errOpt = (await sortOptions()).find(t => t.startsWith("Prediction − measurement"));
+check("a dataset with a target gets a prediction-minus-measurement column, labelled, in its units", !!errOpt && errOpt.includes("pKi"), (await sortOptions()).join(" | "));
+const errKey = await page.locator("#mol-sort-key option", { hasText: "Prediction − measurement" }).getAttribute("value");
+await page.selectOption("#mol-sort-key", errKey);
+await page.waitForFunction(() => document.getElementById("mol-sort-dir").textContent.includes("ascending"));
+await page.locator("#mol-grid .mcard").first().click();
+await page.waitForSelector("#mol-detail table.pred");
+check("the detail lists the error as a labelled difference", (await tc("#mol-detail table.pred")).includes("Prediction − measurement"));
+await page.keyboard.press("ArrowRight");
+await page.waitForFunction(() => document.querySelector(".mcard[aria-pressed=true]")?.dataset.row !== document.querySelector(".mcard")?.dataset.row);
+check("the right arrow moves to the next ligand", await page.evaluate(() => document.querySelector(".mcard[aria-pressed=true]").dataset.row !== document.querySelector(".mcard").dataset.row));
+await page.keyboard.press("ArrowLeft");
+await page.waitForFunction(() => document.querySelector(".mcard[aria-pressed=true]")?.dataset.row === document.querySelector(".mcard")?.dataset.row);
+check("and the left arrow back", await page.evaluate(() => document.querySelector(".mcard[aria-pressed=true]").dataset.row === document.querySelector(".mcard").dataset.row));
+const before = explains().length;
+await page.keyboard.press("e");
+await page.waitForSelector("#ex-panel .ihd, #ex-panel #ex-go");
+await page.waitForSelector("#ex-panel .exmap svg", { timeout: 60000 });
+check("E explains the selected ligand, in the inspector", explains().length === before + 1 && await page.locator("#mol-scroll").isHidden());
+await page.keyboard.press("ArrowRight");
+await page.waitForFunction(() => !document.querySelector("#ex-panel .exmap"));
+await page.keyboard.press("Escape");
+check("Escape leaves the inspector", await page.locator("#mol-scroll").isVisible());
+await page.locator("#mol-grid .mcard").nth(2).dblclick();
+await page.waitForSelector("#ex-panel .exmap svg", { timeout: 60000 });
+check("a double-click on a card explains it", explains().length === before + 2 && await page.locator("#mol-scroll").isHidden());
+await page.goto(BASE + "/ligands/" + B + "?profile=tiny");
+await page.waitForSelector("#mol-grid .mcard", { timeout: 60000 });
 
 console.log("a model that is deleted");
 const exp = (await api("/api/experiments")).experiments[0];

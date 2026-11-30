@@ -137,6 +137,18 @@ def _row_view(row: Mapping[str, Any], id_index: int | None) -> dict:
     return out
 
 
+def _difference(values: Mapping[str, Any], key: str, row: Mapping[str, Any]) -> float | None:
+    """A row's prediction minus its measured target; None when either is missing (a bound is
+    not a measurement, so a censored row has no target here).
+    """
+    predicted = (values.get(str(row["row_id"])) or {}).get(key)
+    measured = row.get("target")
+    numbers = all(
+        isinstance(v, (int, float)) and not isinstance(v, bool) for v in (predicted, measured)
+    )
+    return predicted - measured if numbers else None
+
+
 def _attach_predictions(rows: list[dict], sets: list[dict]) -> None:
     """Each row of a page with its predictions (by output key) and, for a set that could not
     predict it, the reason: joined by row id, so a number is on the row it was made for.
@@ -150,6 +162,10 @@ def _attach_predictions(rows: list[dict], sets: list[dict]) -> None:
         for kept in sets:
             if rid in kept["values"]:
                 found.update(kept["values"][rid])
+                for err_key, from_key in kept.get("deltas", ()):
+                    diff = _difference(kept["values"], from_key, row)
+                    if diff is not None:
+                        found[err_key] = diff
             elif rid in kept["errors"]:
                 why[kept["key"]] = kept["errors"][rid]
         row["predictions"] = found
@@ -754,7 +770,7 @@ class ViewerService:
         """
         store = self._store()
         meta = store.get(req.dataset_id)
-        extra, sets = self._prediction_columns(req.dataset_id)
+        extra, sets = self._prediction_columns(meta)
         columns = rowquery.schema(meta, extra)
         page, total = rowquery.run(
             columns,
@@ -1102,7 +1118,7 @@ class ViewerService:
             return self._clean(store.recover(), store)
 
     def _dataset_view(self, meta: dict) -> dict:
-        extra, sets = self._prediction_columns(meta["dataset_id"])
+        extra, sets = self._prediction_columns(meta)
         return {
             **meta,
             "schema": [c.describe() for c in rowquery.schema(meta, extra)],
@@ -1122,14 +1138,21 @@ class ViewerService:
             )
         return self.predictions
 
-    def _prediction_columns(self, dataset_id: str) -> tuple[list[rowquery.Column], list[dict]]:
+    def _prediction_columns(self, dataset: dict) -> tuple[list[rowquery.Column], list[dict]]:
         """The kept sets of predictions of a dataset as query columns, and the sets.
 
         Each output is a column that sorts and filters like any other, over every row,
         before a page is cut. A row the model could not predict is missing in it, and
         its reason travels with the row. Sets whose experiment was deleted stay, labelled
         as such: they are what that model said at the time.
+
+        A regression output in the same units as the dataset's own regression target also
+        gets a column of prediction minus measurement, where the row has an exact measurement.
         """
+        dataset_id = dataset["dataset_id"]
+        target = dataset.get("target") or {}
+        regression = target.get("kind") == "regression"
+        target_units = (target.get("output_units") or "") if regression else ""
         store = self._store()
         columns: list[rowquery.Column] = []
         sets: list[dict] = []
@@ -1141,6 +1164,7 @@ class ViewerService:
             deleted = self._experiment_deleted(exp["id"], exp["checksum"])
             values = kept["values"]
             outputs = []
+            deltas: list[tuple[str, str]] = []
             for out in kept["outputs"]:
                 label = out["label"] + (" — source model deleted" if deleted else "")
                 meta = {
@@ -1164,10 +1188,29 @@ class ViewerService:
                         meta,
                     )
                 )
+                if (
+                    target_units
+                    and out["name"] == "value"
+                    and out["type"] == "number"
+                    and out.get("units") == target_units
+                ):
+                    err_key = out["key"] + "__error"
+                    deltas.append((err_key, out["key"]))
+                    columns.append(
+                        rowquery.Column(
+                            err_key,
+                            "Prediction − measurement: " + label,
+                            "number",
+                            "prediction",
+                            lambda r, v=values, k=out["key"]: _difference(v, k, r),
+                            {**meta, "output": "error", "units": target_units},
+                        )
+                    )
             sets.append(
                 {
                     "key": key,
                     "values": values,
+                    "deltas": deltas,
                     "errors": kept["errors"],
                     "view": {
                         "key": key,
@@ -1234,7 +1277,7 @@ class ViewerService:
         """
         store = self._store()
         meta = store.get(req.dataset_id)
-        extra, sets = self._prediction_columns(req.dataset_id)
+        extra, sets = self._prediction_columns(meta)
         return {
             "dataset_id": req.dataset_id,
             "schema": [c.describe() for c in rowquery.schema(meta, extra)],

@@ -27,20 +27,28 @@ export const SCOPE_NOTE =
   "this dataset may overlap what the model was trained on. The model's held-out evaluation is " +
   "in the registry.";
 
-/* One <option> per experiment: what it is, how it was evaluated, and -- when it cannot be
-   chosen -- why. Order is the server's (newest first). */
+/* The short caveat that stays in view; the long note is behind the info control. */
+export const CAVEAT = "Predictions are estimates, not measurements.";
+
+/* One <option> per experiment: its name and one metric, and -- when it cannot be chosen -- why.
+   The rest (id, family, target, how it was evaluated) is `detail`, for a tooltip and the line
+   under the selector. An id is added to a name only where two models share one. Order is the
+   server's (newest first). */
 export function selectorOptions(experiments, allowed){
-  return (experiments || []).map(e => {
+  const list = experiments || [];
+  const same = name => list.filter(e => e.name === name).length > 1;
+  return list.map(e => {
     let reason = "";
     if (allowed === false) reason = "predictions are not available on this server";
     else if (!e.selectable) reason = "its files are missing, or it is not ready";
     else if (e.usable && !e.usable.ok) reason = e.usable.reason || "it cannot be applied here";
     const h = headlineCell(e.headline, e.target);
     const metric = h.status === "ok" ? h.label + " " + h.text : h.label ? h.label + " " + h.text : "no evaluation";
+    const detail = [e.model_family, targetText(e), metric].filter(Boolean).join(" · ");
     return {
       id: e.id, disabled: !!reason, reason,
-      text: e.name + " (" + e.id.slice(0, 8) + ") — " + [e.model_family, targetText(e), metric].filter(Boolean).join(" · ") +
-        (reason ? " — unavailable: " + reason : ""),
+      text: e.name + (same(e.name) ? " (" + e.id.slice(0, 8) + ")" : "") + " — " + metric + (reason ? " — unavailable: " + reason : ""),
+      detail: e.name + " (" + e.id.slice(0, 8) + ") — " + detail + (reason ? " — unavailable: " + reason : ""),
       name: e.name, family: e.model_family || "", target: targetText(e), metric, headline: h,
     };
   });
@@ -195,13 +203,16 @@ export function cellText(col, value){
   if (value === null || value === undefined) return "—";
   if (col.type === "number"){
     const u = col.meta && col.meta.units ? " " + col.meta.units : "";
-    return metricNumber(value) + u;
+    /* prediction minus measurement: the sign is the point */
+    const num = metricNumber(value);
+    const sign = col.meta && col.meta.output === "error" && value > 0 && !/^0(\.0*)?$/.test(num) ? "+" : "";
+    return sign + num + u;
   }
   return String(value);
 }
 
 /* The primary output of each set (a regression's value or a classifier's class), for a card:
-   [{label, text}] with the model named, never a bare number. */
+   [{label, text, title}]. The card shows `text`; the model's name is in `title`, its tooltip. */
 export function cardPredictions(row, schema){
   const out = [];
   predictionColumns(schema).forEach(c => {

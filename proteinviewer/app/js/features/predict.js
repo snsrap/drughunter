@@ -193,7 +193,7 @@ export function render(st){
   const opts = options(), view = P.panelState(task), gate = P.canStart(ds, choice, opts, task);
 
   const sel = $("pr-model"), optHtml = "<option value=''>" + (models.status === "loading" ? "Reading the registry…" : opts.length ? "Choose a model…" : "No model registered") + "</option>" +
-    opts.map(o => "<option value='" + attr(o.id) + "'" + (o.disabled ? " disabled" : "") + ">" + esc(o.text) + "</option>").join("");
+    opts.map(o => "<option value='" + attr(o.id) + "' title='" + attr(o.detail) + "'" + (o.disabled ? " disabled" : "") + ">" + esc(o.text) + "</option>").join("");
   if (setHTML(sel, optHtml)) sel.value = choice;
   if (sel.value !== choice) sel.value = choice;
   sel.disabled = view.locked || models.status === "loading";
@@ -203,7 +203,7 @@ export function render(st){
     : models.status === "error" ? "Could not read the registry: " + models.error
     : !gate.ok && choice ? gate.reason : "";
   $("pr-reason").className = "pdbq-msg" + (why ? " err" : "");
-  $("pr-reason").textContent = why || (chosen ? chosen.family + " · " + chosen.target + " · " + chosen.metric : "");
+  $("pr-reason").textContent = why || (chosen ? chosen.family + " · " + chosen.target + " · " + chosen.metric + " — " : "") + (why ? "" : P.CAVEAT);
 
   $("pr-go").textContent = P.ACTION_LABEL;
   $("pr-go").disabled = !gate.ok;

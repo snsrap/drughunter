@@ -138,6 +138,47 @@ def test_a_row_whose_structure_cannot_be_read_has_no_number_and_a_reason(rig, ma
     assert all(r["predictions"] for r in page["rows"] if r["row_id"] != bad["row_id"])
 
 
+def test_a_prediction_minus_measurement_column_where_the_units_agree(rig, made):
+    ds, exp = rig.dataset("reg"), rig.register(made["run_a"], "m")
+    key = rig.run(ds, exp)["key"]
+    shown = rig.service.dataset_status(type("R", (), {"dataset_id": ds})())
+    (col,) = [
+        c for c in shown["schema"] if c["kind"] == "prediction" and c["meta"]["output"] == "error"
+    ]
+    assert col["type"] == "number" and col["meta"]["units"] == "pKi"
+    assert "Prediction − measurement" in col["label"]
+    value = next(
+        c
+        for c in shown["schema"]
+        if c.get("meta", {}).get("output") == "value" and c["key"].startswith(key)
+    )
+    assert col["key"] == value["key"] + "__error"
+    page = rig.rows(ds)
+    with_both = [
+        r for r in page["rows"] if r["target"] is not None and value["key"] in r["predictions"]
+    ]
+    assert with_both
+    for r in with_both:
+        assert r["predictions"][col["key"]] == pytest.approx(
+            r["predictions"][value["key"]] - r["target"]
+        )
+    for r in page["rows"]:
+        if r["target"] is None:  # a bound, or no measurement: nothing to subtract
+            assert col["key"] not in r["predictions"]
+    # it sorts, over every row, like any column
+    asc = rig.rows(ds, sort={"key": col["key"], "dir": "asc"})
+    errs = [r["predictions"][col["key"]] for r in asc["rows"] if col["key"] in r["predictions"]]
+    assert errs == sorted(errs) and len(errs) == len(with_both)
+
+
+def test_no_error_column_without_a_regression_target(rig, made):
+    bare = rig.dataset("notarget")
+    rig.run(bare, rig.register(made["run_a"], "m"))
+    shown = rig.service.dataset_status(type("R", (), {"dataset_id": bare})())
+    assert [c for c in shown["schema"] if c["kind"] == "prediction"]
+    assert not [c for c in shown["schema"] if c.get("meta", {}).get("output") == "error"]
+
+
 def test_a_dataset_without_a_target_can_use_a_model(rig, made):
     with_target, bare = rig.dataset("reg"), rig.dataset("notarget")
     exp = rig.register(made["run_a"], "m")
@@ -175,7 +216,11 @@ def test_two_models_have_columns_that_can_be_told_apart(rig, made):
     ka, kb = rig.run(ds, a)["key"], rig.run(ds, b)["key"]
     assert ka != kb
     shown = rig.service.dataset_status(type("R", (), {"dataset_id": ds})())
-    labels = [c["label"] for c in shown["schema"] if c["kind"] == "prediction"]
+    labels = [
+        c["label"]
+        for c in shown["schema"]
+        if c["kind"] == "prediction" and c["meta"]["output"] != "error"
+    ]
     assert (
         len(labels) == 2 and any("alpha" in l for l in labels) and any("beta" in l for l in labels)
     )

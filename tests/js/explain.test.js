@@ -132,3 +132,16 @@ test("an explanation is remembered per dataset, row and model, and only the last
   X.remember(c, k("a", 2, "m"), "again", 3);                 // seen again: newest, not duplicated
   assert.deepEqual([...c.values()], [3, 4, "again"]);
 });
+
+test("the keys that step through ligands, and none while typing or with a modifier", () => {
+  const k = (key, more = {}) => X.navKey(Object.assign({key}, more));
+  assert.equal(k("ArrowLeft"), "prev");
+  assert.equal(k("ArrowRight", {tag: "BUTTON"}), "next");
+  assert.equal(k("Escape"), "close");
+  assert.equal(k("e"), "explain");
+  assert.equal(k("x"), null);
+  assert.equal(k("ArrowLeft", {tag: "SELECT"}), null);
+  assert.equal(k("e", {tag: "INPUT"}), null);
+  assert.equal(k("ArrowRight", {editable: true}), null);
+  assert.equal(k("ArrowRight", {ctrlKey: true}), null);
+});

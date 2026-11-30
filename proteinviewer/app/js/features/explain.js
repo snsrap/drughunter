@@ -67,6 +67,14 @@ function current(){
   return {ds, row, pick, entry};
 }
 
+/* Leave the inspector: the cards come back, on the ligand last looked at. */
+function closeInspector(){
+  open = false;
+  commit();
+  const picked = document.querySelector("#mol-grid .mcard[aria-pressed=true]");
+  if (picked && picked.scrollIntoView) picked.scrollIntoView({block: "nearest"});
+}
+
 function step(delta){
   const row = state.mol.sel, page = state.mol.page;
   if (!row || !page) return;
@@ -156,17 +164,41 @@ function result(ex, cls){
   return "<p class='exwarn'><strong>" + esc(X.DISCLAIMER) + "</strong></p><div class='ibody'>" + map + numbers + "</div>";
 }
 
+/* Open the explanation of the selected ligand: shown if it was asked for already, else asked. */
+function explainSelected(){
+  const {ds, row, pick, entry} = current();
+  /* Nothing to open when it cannot be asked for, and nothing to send twice while it is being asked. */
+  if (!row || (!entry && (task.status === "loading" || !X.canExplain(ds, row, pick.id, pick.option).ok))) return;
+  open = true;
+  if (current().entry) commit(); else ask();
+}
+
 export function bind(){
   const box = $("ex-panel");
+  $("mol-grid").addEventListener("dblclick", ev => {
+    const b = ev.target.closest(".mcard"), page = state.mol.page;
+    const row = b && page && page.rows.find(r => r.row_id === +b.dataset.row);
+    if (!row) return;
+    state.mol.sel = row;
+    explainSelected();
+  });
+  document.addEventListener("keydown", ev => {
+    if (!state.mol.sel || ev.repeat || document.querySelector("dialog[open], .mol.closed")) return;
+    const t = ev.target;
+    const what = X.navKey({key: ev.key, ctrlKey: ev.ctrlKey, metaKey: ev.metaKey, altKey: ev.altKey, shiftKey: ev.shiftKey,
+      tag: t && t.tagName, editable: !!(t && t.isContentEditable)});
+    if (!what) return;
+    if (what === "close" && !open) return;
+    ev.preventDefault();
+    if (what === "prev") step(-1);
+    else if (what === "next") step(1);
+    else if (what === "close") closeInspector();
+    else if (!open) explainSelected();
+  });
   box.onclick = ev => {
     const hit = id => ev.target.closest("#" + id);
-    if (hit("ex-go")){
-      const {ds, row, pick, entry} = current();
-      if (!entry && !(row && X.canExplain(ds, row, pick.id, pick.option).ok)) return;   /* nothing to open, or to ask */
-      open = true;
-      if (entry) commit(); else ask();
-    }
-    else if (hit("ex-close")){ open = false; commit(); }
+    if (hit("ex-go")) explainSelected();
+    else if (hit("ex-close")) closeInspector();
     else if (hit("ex-prev")) step(-1);
     else if (hit("ex-next")) step(1);
     else if (hit("ex-note-tog")){

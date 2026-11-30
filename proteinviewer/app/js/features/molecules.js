@@ -91,6 +91,8 @@ export function render(st){
     built = key;
     $("mol-grid").innerHTML = page ? page.rows.map(r => card(r, ds, m.sel)).join("") : "";
     renderDetail(ds, m.sel);
+    const picked = $("mol-grid").querySelector(".mcard[aria-pressed=true]");
+    if (picked && picked.scrollIntoView) picked.scrollIntoView({block: "nearest"});   /* stepping with the keys */
   }
   $("mtab").classList.toggle("closed", !m.open);
   $("mol-grid").setAttribute("aria-busy", m.loading);
@@ -104,10 +106,11 @@ function card(r, ds, sel){
     : "<span class='mdepict'>" + drawing + "</span>";
   return "<button type='button' class='mcard" + (bad ? " bad" : "") + (out ? " out" : "") + "' data-row='" +
     r.row_id + "' aria-pressed='" + (!!sel && sel.row_id === r.row_id) + "' title='" +
-    attr(r.label + (r.training_eligible ? "" : " — not used for training")) + "'>" + inner +
+    attr(r.label + (r.training_eligible ? "" : " — not used for training") + " · double-click or press E to explain a prediction") + "'>" + inner +
     "<span class='mname'>" + esc(r.label) + "</span>" +
     "<span class='mval mono'>" + esc(M.targetText(r, ds)) + "</span>" +
-    P.cardPredictions(r, ds.schema).map(p => "<span class='mpred mono' title='" + attr(p.title) + "'>" + esc(p.label) + ": " + esc(p.text) + "</span>").join("") + "</button>";
+    ((preds) => preds.map(p => "<span class='mpred mono' title='" + attr("Predicted by " + p.label + " — " + p.title) + "'>≈ " +
+      (preds.length > 1 ? esc(p.label) + " " : "") + esc(p.text) + "</span>").join(""))(P.cardPredictions(r, ds.schema)) + "</button>";
 }
 
 function renderDetail(ds, row){
