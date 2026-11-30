@@ -542,3 +542,6 @@ button.info[aria-expanded=true]{background:var(--accent); border-color:var(--acc
 .mexplain td{padding:2px 0; text-align:right}
 .mexplain tr.total th,.mexplain tr.total td{border-top:1px solid var(--line); color:var(--ink); font-weight:600}
 .mexplain .exwarn{color:var(--muted)}
+@media (max-width:900px){
+  .mexplain{width:auto; border-left:0; border-top:1px solid var(--line)}
+}
