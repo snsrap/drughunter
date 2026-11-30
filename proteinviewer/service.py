@@ -22,7 +22,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any, Protocol
 
-from . import export, rowquery
+from . import export, neighbourhood, rowquery
 from .assay import assay_configuration
 from .buffer import BufferedStructure, PocketRun, StructureBuffer
 from .dataset import DatasetStore
@@ -62,6 +62,7 @@ from .schemas import (
     SimilarityJobQuery,
     SimilarityNeighboursRequest,
     SimilarityPairsRequest,
+    SimilarMoleculesRequest,
     SuperposeRequest,
     TrainingQuery,
     TrainingStartRequest,
@@ -1697,3 +1698,29 @@ class ViewerService:
 
     def similarity_cancel(self, req: SimilarityJobQuery) -> dict:
         return self._similarity().cancel(req.job_id)
+
+    def similarity_molecule(self, req: SimilarMoleculesRequest) -> dict:
+        """One row's nearest neighbours with what was measured and predicted for them
+        (the molecule detail's "Similar molecules"): the ranked list of the similarity
+        service joined to the rows, the assay rule (C1/C2) marked on each measurement,
+        predictions under C5, and the neighbours drawn.
+        """
+        store = self._store()
+        meta = store.get(req.dataset_id)
+        answer = self._similarity().neighbours(req.dataset_id, [req.row_id], req.k)
+        rows_by_id = {r["row_id"]: r for r in store.rows(req.dataset_id)}
+        _, sets = self._prediction_columns(meta)
+        view = neighbourhood.build(meta, rows_by_id, req.row_id, answer, answer["results"][0], sets)
+        shown = [
+            {"row_id": n["row_id"], "smiles": (rows_by_id.get(n["row_id"]) or {}).get("smiles")}
+            for n in view["neighbours"]
+        ]
+        self._depict(meta, shown)
+        id_index = next(
+            (c["index"] for c in meta["columns"] if c["name"] == meta.get("id_column")), None
+        )
+        for n, drawn in zip(view["neighbours"], shown, strict=True):
+            n["smiles"], n["svg"] = drawn["smiles"], drawn["svg"]
+            row = rows_by_id.get(n["row_id"])
+            n["label"] = _row_view(row, id_index)["label"] if row else ""
+        return view

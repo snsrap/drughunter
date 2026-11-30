@@ -66,6 +66,7 @@ from .schemas import (
     SimilarityJobQuery,
     SimilarityNeighboursRequest,
     SimilarityPairsRequest,
+    SimilarMoleculesRequest,
     SuperposeRequest,
     TrainingQuery,
     TrainingStartRequest,
@@ -205,6 +206,9 @@ class Api:
             ),
             ("POST", "/api/dataset/similarity/neighbours"): lambda r: s.similarity_neighbours(
                 SimilarityNeighboursRequest.parse(r.body)
+            ),
+            ("POST", "/api/dataset/similarity/molecule"): lambda r: s.similarity_molecule(
+                SimilarMoleculesRequest.parse(r.body)
             ),
             ("POST", "/api/dataset/similarity/pairs"): lambda r: s.similarity_pairs(
                 SimilarityPairsRequest.parse(r.body)
