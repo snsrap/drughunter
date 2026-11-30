@@ -7,6 +7,7 @@ unusable. The service below only ever sees these, never raw dicts.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -785,3 +786,47 @@ class ExperimentHealthQuery:
     @classmethod
     def parse(cls, p: Mapping[str, Any]) -> ExperimentHealthQuery:
         return cls(_flag(p, "deep", True))
+
+
+# -- export of the filtered table (export.py) ---------------------------------------------
+@dataclass(frozen=True)
+class DatasetExportRequest:
+    """``GET /api/dataset/export``: every row matching the filter, in the sort, as a CSV
+    (``part=csv``, the default) or the sidecar that describes it (``part=sidecar``).
+    ``sort`` and ``filters`` are the JSON of what ``/api/dataset/rows`` takes, in the query.
+    """
+
+    dataset_id: str
+    sort: Mapping[str, Any] | None
+    filters: tuple[Mapping[str, Any], ...]
+    part: str
+
+    @classmethod
+    def parse(cls, p: Mapping[str, Any]) -> DatasetExportRequest:
+        dataset_id = validate.text(p, "dataset_id")
+        if not dataset_id:
+            raise BadRequest("name the dataset")
+        part = validate.text(p, "part", "csv")
+        if part not in ("csv", "sidecar"):
+            raise BadRequest("part must be csv or sidecar")
+        decoded: dict[str, Any] = {}
+        for key in ("sort", "filters"):
+            raw = validate.text(p, key)
+            try:
+                decoded[key] = json.loads(raw) if raw else None
+            except ValueError:
+                raise BadRequest("%s must be JSON" % key) from None
+        sort, filters = decoded["sort"], decoded["filters"] or []
+        if sort is not None and not isinstance(sort, Mapping):
+            raise BadRequest("sort must be {key, dir}")
+        if not isinstance(filters, list) or not all(isinstance(f, Mapping) for f in filters):
+            raise BadRequest("filters must be a list of {key, op, value}")
+        return cls(
+            dataset_id,
+            MappingProxyType(dict(sort)) if sort is not None else None,
+            tuple(MappingProxyType(dict(f)) for f in filters),
+            part,
+        )
+
+
+__all__ += ["DatasetExportRequest"]
