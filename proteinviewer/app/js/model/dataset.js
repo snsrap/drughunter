@@ -63,12 +63,17 @@ export function newForm(staged){
   const cands = staged.structure_candidates || [];
   const only = cands.length === 1 ? staged.columns.find(c => c.name === cands[0]) : null;
   return {structure: only ? only.index : null, target: null, kind: null, positive: null,
-          qualifier: null, units: null, transform: "identity"};
+          qualifier: null, units: null, transform: "identity", assay: ASSAY_UNDECLARED};
 }
 
 const col = (staged, i) => (i === null || i === undefined || i < 0) ? null : staged.columns[i] || null;
 export const NO_TARGET = -1;
 export const NO_QUALIFIER = -1;
+/* The assay (contract C2): which rows were measured in the same assay, and so may be
+   compared. Not saying is a real answer -- "undeclared" -- and the default, so nothing is
+   assumed comparable that the user did not say was. A column index names the column. */
+export const ASSAY_UNDECLARED = null;
+export const ASSAY_SINGLE = -2;
 
 /* Which task a column most likely is. Only a suggestion: 0 and 1 are numbers,
    and may be classes. */
@@ -102,6 +107,8 @@ export function settle(staged, form, changed){
   if (changed === "kind"){ f.positive = null; f.qualifier = null; f.units = null; f.transform = "identity"; }
   if (f.transform === "pki" && f.units !== "nM") f.transform = "identity";
   if (f.qualifier !== null && (f.qualifier === f.structure || f.qualifier === f.target)) f.qualifier = null;
+  if (f.assay != null && f.assay >= 0 &&
+      (f.assay === f.structure || f.assay === f.target || f.assay === f.qualifier)) f.assay = ASSAY_UNDECLARED;
   return f;
 }
 
@@ -126,6 +133,9 @@ export function describeForm(staged, form){
     suggestedQualifier: target ? suggestQualifier(staged, form.target) : null,
     unitsShown: !!target && form.kind === "regression",
     suggestedUnits: target ? suggestUnits(target.name) : null,
+    assayOptions: staged.columns.filter(c => c.index !== form.structure &&
+      c.index !== (form.target >= 0 ? form.target : null) && c.index !== form.qualifier),
+    assayNote: assayNote(staged, form),
     pkiEnabled: form.units === "nM",
     classes: classes ? classes.map(v => v[0]) : null,
     positiveShown: !!classes && classes.length === 2,
@@ -150,11 +160,29 @@ export function describeForm(staged, form){
   return vm;
 }
 
+/* What choosing an assay means, in words, before it is chosen: a column's blanks are rows
+   that cannot be compared with anything. */
+function assayNote(staged, form){
+  if (form.assay == null)
+    return "Not declared: rows are not assumed to come from one assay, so activity differences " +
+           "between molecules (cliffs, pairs, series statistics) will ask for this first.";
+  if (form.assay === ASSAY_SINGLE)
+    return "Every row is taken to be one assay, measured the same way.";
+  const c = col(staged, form.assay);
+  if (!c) return "";
+  const blank = staged.n_rows - c.n_filled;
+  return "Rows with the same value in “" + c.name + "” are one assay. " +
+    (blank ? blank + " row" + (blank === 1 ? " has" : "s have") + " no value there: " +
+             "they stay in the dataset but are not compared with any row." : "Every row has a value.");
+}
+
 /* The request that resolves a staged dataset, or null while the form is
    incomplete. The qualifier is always sent -- null is "none", said on purpose. */
 export function buildResolveRequest(staged, form){
   if (describeForm(staged, form).errors.length) return null;
   const body = {dataset_id: staged.dataset_id, structure_column: col(staged, form.structure).name};
+  if (form.assay === ASSAY_SINGLE) body.assay_single = true;
+  else if (form.assay != null) body.assay_column = col(staged, form.assay).name;
   if (form.target === NO_TARGET){ body.target_column = null; return body; }
   const t = col(staged, form.target);
   body.target_column = t.name;
@@ -179,6 +207,16 @@ export function exclusionLine(exclusions){
   return parts.join(" · ");
 }
 
+/* The assay configuration as the rail words it. A dataset resolved before assays existed
+   has none, and says it is not declared. */
+export function assayText(a){
+  if (!a || !a.kind || a.kind === "undeclared") return "not declared — activity is not compared across rows";
+  if (a.kind === "single") return "one assay (declared)";
+  const blank = a.n_blank ? " · " + a.n_blank + " row" + (a.n_blank === 1 ? "" : "s") +
+    " with no value, not comparable" : "";
+  return "column " + a.column + (a.n_assays ? " · " + a.n_assays + " assay" + (a.n_assays === 1 ? "" : "s") : "") + blank;
+}
+
 /* [label, value] pairs for the rail: what was read, and what can be used. */
 export function summaryRows(meta){
   const t = meta.target;
@@ -196,6 +234,7 @@ export function summaryRows(meta){
     ["Train on", meta.trainable ? meta.n_training_eligible + " of " + meta.n_rows : "— (no target)"],
     ["Predict on", meta.n_prediction_eligible + " of " + meta.n_rows],
   ];
+  rows.push(["Assay", assayText(meta.assay)]);
   const why = exclusionLine(meta.exclusions);
   if (why && meta.trainable) rows.push(["Left out", why]);
   const d = meta.duplicates;

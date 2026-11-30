@@ -215,6 +215,18 @@
     <label class="fld"><span class="eyebrow">Target</span>
       <select id="dd-target"></select></label>
 
+    <label class="fld"><span class="eyebrow">Assay
+        <button class="info" type="button" aria-expanded="false" aria-controls="dd-tip-assay"
+                aria-label="About the assay">i</button></span>
+      <select id="dd-assay"></select></label>
+    <p class="tip" id="dd-tip-assay" hidden>
+      Measurements are only comparable when they come from the same assay. Name the column
+      that identifies it, say that every row is one assay, or leave it undeclared: nothing
+      is then assumed, and views that subtract or compare measurements ask for this first.
+      Rows with a blank assay are kept but compared with nothing.
+    </p>
+    <p class="dlg-note" id="dd-assay-note"></p>
+
     <fieldset class="fset" id="dd-kind-wrap" hidden>
       <legend class="eyebrow">Task</legend>
       <label class="chk"><input type="radio" name="dd-kind" value="regression">
