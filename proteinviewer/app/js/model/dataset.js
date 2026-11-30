@@ -317,6 +317,16 @@ export function queryBody(q, datasetId){
   return {dataset_id: datasetId, offset: q.offset, limit: q.limit, sort: q.sort, filters: q.filters};
 }
 
+/* The address of the export of everything the query matches, whatever page it is on: the
+   same sort and filters as the rows request, as JSON in the query. part is "csv" or
+   "sidecar" (the JSON that says what the CSV is). */
+export function exportUrl(q, datasetId, part){
+  const p = new URLSearchParams({dataset_id: datasetId, sort: JSON.stringify(q.sort),
+                                 filters: JSON.stringify(q.filters)});
+  if (part && part !== "csv") p.set("part", part);
+  return "/api/dataset/export?" + p.toString();
+}
+
 export function pageInfo(total, offset, limit){
   if (!total) return {from: 0, to: 0, total: 0, prev: null, next: null, page: 0, pages: 0};
   const last = Math.max(0, Math.floor((total - 1) / limit) * limit);

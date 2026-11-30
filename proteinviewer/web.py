@@ -34,8 +34,10 @@ from .errors import (
     ToolUnavailable,
     ViewerError,
 )
+from .export import Download
 from .schemas import (
     BufferRequest,
+    DatasetExportRequest,
     DatasetIdRequest,
     DatasetResolveRequest,
     DatasetRowsRequest,
@@ -206,6 +208,24 @@ class Api:
             ),
         }
 
+        #: Answers that are files, written as they are made rather than built whole.
+        self.streams: dict[tuple[str, str], Callable[[ApiRequest], Download]] = {
+            ("GET", "/api/dataset/export"): lambda r: s.export_dataset(
+                DatasetExportRequest.parse(r.query)
+            ),
+        }
+
+    def open_stream(self, method: str, path: str, req: ApiRequest) -> tuple[int, dict | Download]:
+        """``(200, the download)``, or the error as :meth:`handle` would give it."""
+        route = self.streams[(method, path)]
+        try:
+            return 200, route(req)
+        except ViewerError as exc:
+            return status_for(exc), {"error": str(exc)}
+        except Exception as exc:  # a bug, not the client's fault
+            log.exception("api error on %s %s", method, path)
+            return 500, {"error": "internal error: %s: %s" % (type(exc).__name__, exc)}
+
     def handle(self, method: str, path: str, req: ApiRequest) -> tuple[int, dict]:
         route = self.routes.get((method, path))
         if route is None:
@@ -278,6 +298,9 @@ class Handler(SimpleHTTPRequestHandler):
         refused = self._refuse()
         if refused:
             return self._json(*refused)
+        if ("GET", path) in self.api.streams:
+            code, out = self.api.open_stream("GET", path, ApiRequest(query, {}))
+            return self._json(code, out) if code != 200 else self._download(out)
         self._json(*self.api.handle("GET", path, ApiRequest(query, {})))
 
     def do_POST(self):
@@ -329,6 +352,28 @@ class Handler(SimpleHTTPRequestHandler):
         if not isinstance(body, dict):
             raise BadRequest("the request body must be a JSON object")
         return body
+
+    def _download(self, out: Download) -> None:
+        """A file, as chunked HTTP/1.1, so a failure part-way is a broken transfer the
+        client can see, not a short file that looks whole.
+        """
+        self.protocol_version = "HTTP/1.1"
+        self.send_response(200)
+        self.send_header("Content-Type", out.content_type)
+        self.send_header("Content-Disposition", 'attachment; filename="%s"' % out.filename)
+        self.send_header("Transfer-Encoding", "chunked")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        try:
+            for chunk in out.chunks:
+                if chunk:
+                    self.wfile.write(b"%x\r\n%s\r\n" % (len(chunk), chunk))
+            self.wfile.write(b"0\r\n\r\n")
+        except (BrokenPipeError, ConnectionResetError):
+            self.close_connection = True
+        except Exception:
+            log.exception("download %s failed part-way", out.filename)
+            self.close_connection = True  # no terminating chunk: the client sees it fail
 
     def _json(self, code: int, payload: Any) -> None:
         body = dumps(payload).encode()

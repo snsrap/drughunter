@@ -49,10 +49,12 @@ ALLOWED = {
     "experiments": {"errors"},
     # Pure: columns and rows in, a page out. It knows no molecule and no file.
     "rowquery": {"errors"},
+    # Pure: rows, sets and metadata in, CSV bytes and a sidecar out.
+    "export": {"assay"},
     "schemas": {"errors", "validate"},
     # The service sees tools only through its own protocols.
-    "service": STORES | {"errors", "schemas", "pockets", "rowquery", "assay"},
-    "web": {"errors", "schemas", "service"},
+    "service": STORES | {"errors", "schemas", "pockets", "rowquery", "export", "assay"},
+    "web": {"errors", "schemas", "service", "export"},
     "server": SHARED
     | ADAPTERS
     | STORES

@@ -868,6 +868,7 @@ deleted before a queued job gets its turn ends that job with `experiment_unavail
 | `POST /api/dataset/predict/cancel` `{id}` | Stop a queued or running job. Nothing is written. |
 | `GET /api/dataset/predictions?dataset_id=` | The dataset's columns (with the predictions'), the sets kept for it and its jobs. |
 | `POST /api/dataset/predictions/delete` `{dataset_id, key}` | Remove one kept set. |
+| `GET /api/dataset/export?dataset_id=&sort=&filters=&part=` | Every row matching the filter (JSON, as for `rows`), in the sort, as a streamed CSV; `part=sidecar` is the JSON that describes it. |
 
 **Results.** Kept with the dataset, one file per model and artifact
 (`ready/<dataset>/predictions/pred_<experiment>_<checksum12>.json`), replaced whole: a rerun of the
@@ -890,6 +891,24 @@ a job ends the page reads back that dataset's columns, not whatever is open now.
 `npm run e2e:predict` walks train -> register -> a target-free dataset -> predict -> sort, filter
 and inspect by the prediction, a dataset opened while a job is being polled, and a deleted model,
 against the real backend.
+
+### Exporting the filtered table
+
+The Export button downloads a CSV of every row matching the active filter and sort, whatever
+page is shown, and a sidecar JSON beside it. Columns: the source columns as uploaded, then
+`dh_row_id`, `dh_training_eligible`, `dh_training_reason`, `dh_prediction_eligible`,
+`dh_prediction_reason`, then one block per kept set of predictions, headed
+`dh_[<registry id, 8>] <model name>: ...` (prediction with units, `status`, and for regression a
+residual only where contract C5 allows it; for classification the predicted class and `P(<class>)`
+per class). A generated header equal to any other gets a numeric suffix (`dh_row_id_2`); the
+sidecar's `header_mapping` records it. Cells are written as stored. A cell that a spreadsheet
+could read as a formula (leading `=`, `+`, `-`, `@`, tab or CR, after whitespace and control
+characters) gets a leading `'`, except a cell that parses fully as a number in a column resolved
+as numeric. The sidecar lists the rule, the numeric columns and the count of quoted cells.
+The sidecar's assay configuration is `undeclared` until the resolver records one (`export.assay_configuration`).
+
+`npm run e2e:export` trains and registers a model, predicts, filters, sorts and pages, presses
+Export and parses both downloads (needs `npm install` and a Chrome: set `CHROME_BIN`).
 
 ## Preparing structures
 

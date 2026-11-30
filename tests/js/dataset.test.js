@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {
   newForm, describeForm, settle, buildResolveRequest, suggestKind, suggestUnits, suggestQualifier,
   summaryRows, targetText, detail, exclusionLine, NO_TARGET, NO_QUALIFIER,
-  newQuery, withSort, withFilter, withoutFilter, withLimit, withOffset, queryBody, pageInfo,
+  newQuery, withSort, withFilter, withoutFilter, withLimit, withOffset, queryBody, pageInfo, exportUrl,
   parseFilter, filterText, makeLatest, operatorsFor, MAX_LIMIT,
   datasetFromPath, ligandsPath, isCsvName, LIGANDS,
 } from "../../proteinviewer/app/js/model/dataset.js";
@@ -288,6 +288,18 @@ test("the request body names the dataset and carries the whole query", () => {
   const q = withSort(withFilter(newQuery(), {key: "c4", op: "gte", value: 5}), "c4", "desc");
   assert.deepEqual(queryBody(q, "ds-1"), {dataset_id: "ds-1", offset: 0, limit: 50,
     sort: {key: "c4", dir: "desc"}, filters: [{key: "c4", op: "gte", value: 5}]});
+});
+
+test("the export address carries the sort and every filter, and no page", () => {
+  const q = withOffset(withSort(withFilter(newQuery(), {key: "c4", op: "contains", value: "a&b=c"}), "c4", "desc"), 100);
+  const u = new URL(exportUrl(q, "ds-1", "csv"), "http://x");
+  assert.equal(u.pathname, "/api/dataset/export");
+  assert.equal(u.searchParams.get("dataset_id"), "ds-1");
+  assert.deepEqual(JSON.parse(u.searchParams.get("sort")), {key: "c4", dir: "desc"});
+  assert.deepEqual(JSON.parse(u.searchParams.get("filters")), [{key: "c4", op: "contains", value: "a&b=c"}]);
+  assert.equal(u.searchParams.has("offset") || u.searchParams.has("limit"), false);
+  assert.equal(u.searchParams.has("part"), false);
+  assert.equal(new URL(exportUrl(q, "ds-1", "sidecar"), "http://x").searchParams.get("part"), "sidecar");
 });
 
 test("paging arithmetic", () => {

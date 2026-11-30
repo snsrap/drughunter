@@ -17,11 +17,12 @@ import os
 import shutil
 import sqlite3
 import threading
+import time
 from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any, Protocol
 
-from . import rowquery
+from . import export, rowquery
 from .assay import assay_configuration
 from .buffer import BufferedStructure, PocketRun, StructureBuffer
 from .dataset import DatasetStore
@@ -32,6 +33,7 @@ from .pockets import residue_list, spheres_pdb
 from .project import Project, ProjectStore, csv_text, resolve_destination, safe_name
 from .schemas import (
     BufferRequest,
+    DatasetExportRequest,
     DatasetIdRequest,
     DatasetResolveRequest,
     DatasetRowsRequest,
@@ -174,6 +176,11 @@ def _attach_predictions(rows: list[dict], sets: list[dict]) -> None:
                 why[kept["key"]] = kept["errors"][rid]
         row["predictions"] = found
         row["prediction_errors"] = why
+
+
+def _exp_ref(kept: Mapping[str, Any]) -> dict:
+    """The arguments ``_experiment_deleted`` takes, from a kept set of predictions."""
+    return {"experiment_id": kept["experiment"]["id"], "checksum": kept["experiment"]["checksum"]}
 
 
 def merge_scores(
@@ -1304,6 +1311,55 @@ class ViewerService:
                 "no such set of predictions %s on dataset %s" % (req.key, req.dataset_id)
             )
         return {"dataset_id": req.dataset_id, "key": req.key, "deleted": True}
+
+    # -- exporting the filtered table ---------------------------------------------------
+    def export_dataset(self, req: DatasetExportRequest) -> export.Download:
+        """Every row matching the filter, in the sort, with the kept predictions, as a CSV
+        (or the sidecar that describes it). The rows are cut after sorting and filtering,
+        never by a page; the bytes are produced a batch at a time.
+        """
+        store = self._store()
+        meta = store.get(req.dataset_id)
+        extra, _ = self._prediction_columns(meta)
+        query = rowquery.schema(meta, extra)
+        all_rows = store.rows(req.dataset_id)
+        filters = rowquery.parse_filters(query, req.filters)
+        sort = rowquery.parse_sort(query, req.sort)
+        matched, _total = rowquery.run(
+            query, all_rows, filters=filters, sort=sort, offset=0, limit=len(all_rows)
+        )
+        kept = [
+            s
+            for k in store.prediction_keys(req.dataset_id)
+            if (s := store.prediction(req.dataset_id, k))
+        ]
+        columns = export.build_columns(meta, kept)
+        stem = safe_name(str(meta.get("name") or req.dataset_id)).rsplit(".", 1)[0] or "dataset"
+        csv_name = "%s-%s-export.csv" % (stem, req.dataset_id)
+        if req.part == "csv":
+            return export.Download(
+                csv_name,
+                "text/csv; charset=utf-8",
+                export.stream_csv(columns, matched, export.Tally()),
+            )
+        tally = export.Tally()
+        for _ in export.stream_csv(columns, matched, tally):
+            pass
+        body = export.sidecar(
+            meta=meta,
+            columns=columns,
+            sets=kept,
+            deleted={s["key"]: self._experiment_deleted(**_exp_ref(s)) for s in kept},
+            tally=tally,
+            filters=req.filters,
+            sort={"key": sort[0].key, "dir": "desc" if sort[1] else "asc"},
+            total_rows=len(all_rows),
+            csv_name=csv_name,
+            exported_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        )
+        return export.Download(
+            csv_name[: -len(".csv")] + ".json", "application/json", iter([export.dumps(body)])
+        )
 
     def _depict(self, meta: dict, rows: list[dict]) -> None:
         """Draw the rows on this page, from the cache where they were drawn

@@ -185,6 +185,21 @@ function addFilter(){
   ask(M.withFilter(state.mol.query, parsed.filter));
 }
 
+/* Every row the query matches, not the page: the server writes the CSV and its sidecar (what the
+   filter, sort and models were). Two downloads, one after the other. */
+function exportRows(){
+  const ds = meta(), q = state.mol.query;
+  if (!ds || !q) return;
+  const save = (part, delay) => setTimeout(() => {
+    const a = document.createElement("a");
+    a.href = M.exportUrl(q, ds.dataset_id, part);
+    a.download = "";
+    document.body.appendChild(a); a.click(); a.remove();
+  }, delay);
+  save("csv", 0);
+  save("sidecar", 400);
+}
+
 export function bind(){
   $("mol-sort-key").onchange = ev => ask(M.withSort(state.mol.query, ev.target.value, "asc"));
   $("mol-sort-dir").onclick = () => {
@@ -193,6 +208,7 @@ export function bind(){
   };
   $("mol-size").onchange = ev => ask(M.withLimit(state.mol.query, ev.target.value));
   $("mol-f-tog").onclick = () => { filterOpen = !filterOpen; commit(); };
+  $("mol-export").onclick = exportRows;
   $("mol-below").onclick = () => {
     const first = ["sum-panel", "trn-panel", "reg-panel"].map($).find(el => el && !el.hidden);
     if (first) first.scrollIntoView({block: "start"});
