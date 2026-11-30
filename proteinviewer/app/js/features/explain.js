@@ -160,7 +160,12 @@ export function bind(){
   const box = $("ex-panel");
   box.onclick = ev => {
     const hit = id => ev.target.closest("#" + id);
-    if (hit("ex-go")){ open = true; if (current().entry) commit(); else ask(); }
+    if (hit("ex-go")){
+      const {ds, row, pick, entry} = current();
+      if (!entry && !(row && X.canExplain(ds, row, pick.id, pick.option).ok)) return;   /* nothing to open, or to ask */
+      open = true;
+      if (entry) commit(); else ask();
+    }
     else if (hit("ex-close")){ open = false; commit(); }
     else if (hit("ex-prev")) step(-1);
     else if (hit("ex-next")) step(1);

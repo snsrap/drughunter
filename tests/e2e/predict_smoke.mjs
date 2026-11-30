@@ -222,7 +222,7 @@ const first = (await tc("#ex-panel .ihd .aside")).trim();
 await page.click("#ex-next");
 check("Next moves to the adjacent ligand and shows no explanation for it, only the way to ask",
   (await tc("#ex-panel .ihd .aside")).includes("2 of 25") && await page.locator("#ex-go").isVisible() && (await page.locator("#ex-panel .exmap").count()) === 0, first);
-check("Previous is off at the first ligand of the page", (await page.locator("#ex-prev").isEnabled()) === true);
+check("Previous is on once Next has moved off the first ligand", (await page.locator("#ex-prev").isEnabled()) === true);
 await page.click("#ex-prev");
 await page.waitForSelector("#ex-panel .exmap svg");
 check("going back restores that ligand's explanation without asking again", explains().length === 1 && (await tc("#ex-panel .ihd .aside")).trim() === first);
