@@ -115,3 +115,11 @@ export function deletePredictions(datasetId, key){ return post("/api/dataset/pre
 /* One row's model attributions (per atom, fragment, descriptor), computed on request for that row
    only and kept by the server. */
 export function explainRow(body){ return post("/api/dataset/explain", body); }
+
+/* Similar molecules: the dataset's fingerprints (prepared once, as a job the server owns) and one
+   row's neighbours with what was measured and predicted for them. */
+export function similarityStatus(id){ return request("/api/dataset/similarity?id=" + encodeURIComponent(id)); }
+export function similarityPrepare(id){ return post("/api/dataset/similarity/prepare", {dataset_id: id}); }
+export function similarityJob(id){ return request("/api/dataset/similarity/job?id=" + encodeURIComponent(id)); }
+export function similarityCancel(id){ return post("/api/dataset/similarity/cancel", {id}); }
+export function similarityMolecule(body){ return post("/api/dataset/similarity/molecule", body); }
