@@ -9,6 +9,9 @@
     fingerprints DIR --out OUT          ECFP4 and replicate aggregates for a resolved dataset
     neighbours FP --row-id N [--k K]    ranked top-k neighbours of rows of a fingerprint set
     pairs FP --threshold T              every pair of a fingerprint set with similarity >= T
+    cliffs DIR [--fingerprints FP --pairs F]
+                                        ranked activity cliffs from a threshold-pair answer
+    mcs SMILES SMILES [--timeout S]     the atoms two structures share, and those that differ
     train DIR --out RUN --seed N --production-strategy S
                                         tune, evaluate and refit an XGBoost model into RUN
     predict RUN DIR --out OUT           apply a registered run's model to every row of a dataset
@@ -58,9 +61,12 @@ def _rdkit():
 
 def cmd_info(a) -> int:
     chem = _rdkit()
+    from .cliff_definition import CLIFF_VERSION
     from .depict import DEPICTION_VERSION
     from .explain import EXPLAIN_VERSION
     from .features import FEATURISER_VERSION
+    from .mcs import MCS_VERSION
+    from .mcs import SETTINGS as MCS_SETTINGS
     from .predict import RUN_SCHEMAS
     from .similarity import LIMITS, SETTINGS, SIMILARITY_VERSION
     from .summary import SUMMARY_VERSION
@@ -84,6 +90,9 @@ def cmd_info(a) -> int:
             "similarity": SIMILARITY_VERSION,
             "similarity_settings": SETTINGS,
             "similarity_limits": LIMITS,
+            "cliffs": CLIFF_VERSION,
+            "mcs": MCS_VERSION,
+            "mcs_settings": MCS_SETTINGS,
         }
     )
     return 0
@@ -454,6 +463,53 @@ def cmd_pairs(a) -> int:
     return 0
 
 
+def cmd_cliffs(a) -> int:
+    from .cliff_definition import DEFAULT_LIMIT, assess
+
+    try:
+        sim = None if a.min_similarity is None else float(a.min_similarity)
+        delta = None if a.min_delta is None else float(a.min_delta)
+        limit = DEFAULT_LIMIT if a.limit is None else int(a.limit)
+    except ValueError:
+        raise BadInput("--min-similarity and --min-delta must be numbers, --limit whole") from None
+    base = Path(a.dataset)
+    meta = _read_json(base / "dataset.json")
+    rows = _read_json(base / "rows.json").get("rows")
+    # The fingerprint set and the pair list are plain JSON: the definition needs no RDKit.
+    try:
+        _out(
+            assess(
+                _read_json(Path(a.fingerprints)) if a.fingerprints else None,
+                _read_json(Path(a.pairs)) if a.pairs else None,
+                meta,
+                rows=rows,
+                min_similarity=sim,
+                min_delta=delta,
+                limit=limit,
+            )
+        )
+    except ValueError as exc:
+        raise BadInput(str(exc)) from None
+    return 0
+
+
+def cmd_mcs(a) -> int:
+    _rdkit()
+    from .mcs import DEFAULT_TIMEOUT, compare, plain
+
+    try:
+        timeout = DEFAULT_TIMEOUT if a.timeout is None else float(a.timeout)
+    except ValueError:
+        raise BadInput("--timeout must be a number of seconds") from None
+    if a.out:  # the plain drawings first: if this is killed, the pair can still be shown
+        out = Path(a.out)
+        if not out.is_dir():
+            raise BadInput("--out %s must be an existing directory" % out)
+        _write_atomic(out / "plain.json", json.dumps(plain(a.smiles_a, a.smiles_b)))
+    _out(compare(a.smiles_a, a.smiles_b, timeout))
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="ligandbench", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="command", required=True)
@@ -495,6 +551,22 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--max-results", help="the most pairs returned (after ranking)")
     p.add_argument("--work-limit", help="the most pair comparisons examined")
     p.set_defaults(run=cmd_pairs)
+    p = sub.add_parser("cliffs", help="ranked activity cliffs from a threshold-pair answer")
+    p.add_argument("dataset", help="the directory resolve wrote dataset.json and rows.json into")
+    p.add_argument("--fingerprints", help="a fingerprints.json")
+    p.add_argument("--pairs", help="the pairs answer (JSON) for the minimum similarity")
+    p.add_argument("--min-similarity", help="Tanimoto, 0 to 1 (default recorded in the result)")
+    p.add_argument("--min-delta", help="the smallest activity difference, in the target's units")
+    p.add_argument("--limit", help="the most pairs listed, after ranking")
+    p.set_defaults(run=cmd_cliffs)
+    p = sub.add_parser("mcs", help="the atoms two structures share, and those that differ")
+    p.add_argument("smiles_a")
+    p.add_argument("smiles_b")
+    p.add_argument("--timeout", help="seconds before the best common substructure so far is kept")
+    p.add_argument(
+        "--out", help="an existing directory: the undecorated drawings are written first"
+    )
+    p.set_defaults(run=cmd_mcs)
     p = sub.add_parser("train", help="tune, evaluate and refit an XGBoost QSAR model")
     p.add_argument(
         "dataset", help="a ready dataset's directory (source.csv, dataset.json, rows.json)"
