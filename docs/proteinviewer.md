@@ -910,6 +910,50 @@ The sidecar's assay configuration is `undeclared` until the resolver records one
 `npm run e2e:export` trains and registers a model, predicts, filters, sorts and pages, presses
 Export and parses both downloads (needs `npm install` and a Chrome: set `CHROME_BIN`).
 
+## Series: scaffolds, statistics, R-group tables
+
+The Series panel on the Ligands page groups the open dataset's molecules by Murcko scaffold, the
+dashboard's own policy, so the counts reconcile with its scaffold concentration (the panel says so
+and the response carries the same numbers under `reconcile`). The science is
+`ligandbench series | rgroups` (see [ligandbench.md](ligandbench.md#series)); the server
+(`proteinviewer/series.py`, `ViewerService.dataset_series*`) runs it, keeps the answer and joins
+the kept predictions on.
+
+| Route | What |
+| --- | --- |
+| `GET /api/dataset/series?id=&min_size=` | The groups (default smallest series 3, 2 to 1000), per-group size and statistics, the container "other small groups", the reconciliation with the dashboard, the limits. |
+| `POST /api/dataset/series/rgroups` `{dataset_id, scaffold, min_size, assay}` | The R-group table of the series whose scaffold the list gave: rows (one per compound), attachment points, substituent drawings, undecomposed molecules with reasons, and one block per kept set of predictions. 400 for the empty scaffold, a scaffold with no compounds, or a group below the minimum. |
+
+Both answers carry `cache: "hit" | "miss"` and `cache_key`. A result is kept at
+`<dataset>/series/<key>.json` where the key hashes the dataset content hash, its assay
+configuration (C2), the series version, the minimum size and, for a table, the core and assay
+shown; any change is a new result. Predictions are not in the kept file: they are joined at each
+request. A residual is shown only when C5 allows it (same target, transform and units, an exact
+measurement); otherwise the prediction is shown on its own with the reason. Classification sets
+show the predicted class and each class's probability.
+
+What the panel does and does not say:
+
+- Acyclic molecules are the **empty-scaffold group**, labelled "no ring scaffold", counted like
+  any group, and never decomposed. Scaffolds with fewer compounds than the minimum are gathered
+  into "other small groups", marked "not a chemical series", with counts only.
+- Statistics are over activity-comparable members: exact measurements in one assay, one value per
+  compound (replicates take their median), each naming n. Bounds and missing values are counted
+  beside, never averaged. "Spread" is the interquartile range and the legend says so. An
+  undeclared assay shows counts and the declaration prompt; classification shows class counts and
+  the majority class; no target shows size and scaffold only.
+- "Best compound" appears only when a direction is recorded. The resolution has no direction
+  field; the one direction it fixes is the `pki` transform (higher is more potent), so only that
+  case has a best compound and every other says so.
+- Table cells are shaded by a single-hue sequential ramp (measurement; legend with units and
+  range) or by the Okabe-Ito palette with the class name always written (classification); a bound
+  is shown as a bound and not shaded; no target means no shading.
+
+Bounds: at most 200 series are listed (the rest are counted under `omitted`), at most 300
+compounds of one series are decomposed (the table says "only the first N of M"), and at most 600
+distinct substituents are drawn (the rest are text). `npm`-less browser check:
+`node tests/e2e/series_smoke.mjs` (needs `npm install`, `CHROME_BIN`).
+
 ## Preparing structures
 
 `Prepare` is backed by [quickprep](quickprep.md), the package beside this one

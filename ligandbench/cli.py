@@ -6,6 +6,8 @@
     depict  REQUEST                     SVGs for the SMILES a JSON file lists
     split   DIR --strategy S --seed N   five repeated holdouts of a resolved dataset
     summarize DIR                       the dashboard's numbers for a resolved dataset in DIR
+    series DIR [--min-size N]           scaffold series, their statistics, for a resolved dataset
+    rgroups DIR --scaffold S            the R-group table of one series
     fingerprints DIR --out OUT          ECFP4 and replicate aggregates for a resolved dataset
     neighbours FP --row-id N [--k K]    ranked top-k neighbours of rows of a fingerprint set
     pairs FP --threshold T              every pair of a fingerprint set with similarity >= T
@@ -62,6 +64,8 @@ def cmd_info(a) -> int:
     from .explain import EXPLAIN_VERSION
     from .features import FEATURISER_VERSION
     from .predict import RUN_SCHEMAS
+    from .series import LIMITS as SERIES_LIMITS
+    from .series import SERIES_VERSION
     from .similarity import LIMITS, SETTINGS, SIMILARITY_VERSION
     from .summary import SUMMARY_VERSION
 
@@ -82,6 +86,8 @@ def cmd_info(a) -> int:
             "predicts": list(RUN_SCHEMAS),
             "explain": EXPLAIN_VERSION,
             "similarity": SIMILARITY_VERSION,
+            "series": SERIES_VERSION,
+            "series_limits": SERIES_LIMITS,
             "similarity_settings": SETTINGS,
             "similarity_limits": LIMITS,
         }
@@ -191,6 +197,50 @@ def _read_json(path: Path) -> dict:
     if not isinstance(payload, dict):
         raise BadInput("%s is not a ligandbench dataset file" % path)
     return payload
+
+
+def _dataset_files(directory: str) -> tuple[dict, list]:
+    base = Path(directory)
+    return _read_json(base / "dataset.json"), _read_json(base / "rows.json").get("rows")
+
+
+def _min_size(text) -> int:
+    from .series import DEFAULT_MIN_SIZE
+
+    if text is None:
+        return DEFAULT_MIN_SIZE
+    try:
+        return int(text)
+    except ValueError:
+        raise BadInput("the minimum series size must be a whole number, not %r" % text) from None
+
+
+def cmd_series(a) -> int:
+    _rdkit()
+    from .series import build
+
+    meta, rows = _dataset_files(a.directory)
+    try:
+        _out(build(meta, rows, _min_size(a.min_size)))
+    except (KeyError, TypeError, AttributeError):
+        raise BadInput(
+            "%s is not a ligandbench dataset (dataset.json and rows.json)" % a.directory
+        ) from None
+    return 0
+
+
+def cmd_rgroups(a) -> int:
+    _rdkit()
+    from .series import rgroups
+
+    meta, rows = _dataset_files(a.directory)
+    try:
+        _out(rgroups(meta, rows, a.scaffold or "", _min_size(a.min_size), a.assay))
+    except (KeyError, TypeError, AttributeError):
+        raise BadInput(
+            "%s is not a ligandbench dataset (dataset.json and rows.json)" % a.directory
+        ) from None
+    return 0
 
 
 def cmd_summarize(a) -> int:
@@ -480,6 +530,18 @@ def parser() -> argparse.ArgumentParser:
     p = sub.add_parser("summarize", help="the dashboard's statistics for a resolved dataset")
     p.add_argument("directory", help="the directory resolve wrote dataset.json and rows.json into")
     p.set_defaults(run=cmd_summarize)
+    p = sub.add_parser("series", help="scaffold series of a resolved dataset, with statistics")
+    p.add_argument("directory", help="the directory resolve wrote dataset.json and rows.json into")
+    p.add_argument("--min-size", help="the fewest compounds in a series (default 3)")
+    p.set_defaults(run=cmd_series)
+    p = sub.add_parser("rgroups", help="the R-group table of one series of a resolved dataset")
+    p.add_argument("directory", help="the directory resolve wrote dataset.json and rows.json into")
+    p.add_argument(
+        "--scaffold", required=True, help="the series' Murcko scaffold, as series lists it"
+    )
+    p.add_argument("--min-size", help="the fewest compounds in a series (default 3)")
+    p.add_argument("--assay", help="the assay whose measurement the table shows")
+    p.set_defaults(run=cmd_rgroups)
     p = sub.add_parser("fingerprints", help="ECFP4 fingerprints of a resolved dataset")
     p.add_argument("dataset", help="the directory resolve wrote dataset.json and rows.json into")
     p.add_argument("--out", required=True, help="an existing directory for fingerprints.json")

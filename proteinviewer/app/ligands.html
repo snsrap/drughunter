@@ -9,6 +9,7 @@
 <!-- Absolute paths: this page is served at /ligands and at /ligands/<dataset id>. -->
 <link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/series.css">
 </head>
 <body>
 <div class="app">
@@ -137,6 +138,26 @@
       </div>
       <div class="pdbq-msg" id="sum-msg" aria-live="polite"></div>
       <div class="sbody" id="sum-body" aria-busy="false"></div>
+    </section>
+
+    <!-- The open dataset's molecules grouped by Murcko scaffold (the dashboard's policy), with
+         per-series statistics and, for an opened series, its R-group table. Needs the dataset and
+         nothing else. features/series.js. -->
+    <section class="gtab ser" id="ser-panel" hidden aria-label="Series">
+      <div class="hd">
+        <button class="btn tog" type="button" id="ser-tog" aria-expanded="true" aria-controls="ser-body"
+                aria-label="Collapse the series panel">&#9662;</button>
+        <span class="eyebrow">Series</span>
+        <span class="eyebrow" id="ser-n"></span>
+        <span class="sp">
+          <label class="chk">Smallest series
+            <select id="ser-min" aria-label="Smallest series, in compounds">
+              <option value="2">2 compounds</option><option value="3" selected>3 compounds</option>
+              <option value="5">5 compounds</option><option value="10">10 compounds</option></select></label>
+        </span>
+      </div>
+      <div class="pdbq-msg" id="ser-msg" aria-live="polite"></div>
+      <div class="serbody" id="ser-body" aria-busy="false"></div>
     </section>
 
     <!-- Train a model on the open dataset: what it would be given, a seed and the strategy that
