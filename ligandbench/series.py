@@ -65,7 +65,7 @@ DEFAULT_MIN_SIZE = 3
 #: An R-group table needs at least this many compounds (issue #34).
 MIN_RGROUP_COMPOUNDS = 3
 MAX_SERIES = 200
-MAX_RGROUP_COMPOUNDS = 500
+MAX_RGROUP_COMPOUNDS = 300
 #: The container lists at most this many of its scaffolds (the count is always complete).
 MAX_OTHER_SCAFFOLDS = 25
 #: Distinct substituents drawn in one table; beyond it a cell is text only, and says so.

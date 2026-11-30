@@ -1,0 +1,43 @@
+/* The series view: groups by scaffold, statistics, the R-group table (features/series.js).
+   Colours come from tokens.css; the table's shading is set inline from model/series.js,
+   a colour-blind-safe ramp and palette whose text colour is chosen for contrast. */
+.ser .serbody{max-height:70vh; overflow:auto; scrollbar-width:thin; padding:10px 12px}
+.ser.closed .serbody,.ser.closed #ser-msg{display:none}
+#ser-msg{padding:6px 10px}
+.sergroups{display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:10px; margin-top:8px}
+.sercard{display:flex; flex-direction:column; gap:6px; min-width:0; padding:8px 10px; background:var(--panel-2);
+  border:1px solid var(--line); border-radius:3px}
+.sercard.other{border-style:dashed}
+.serhd{display:flex; gap:10px; align-items:flex-start}
+.serdraw{flex:none; width:92px; height:64px; color:var(--ink)}
+.serdraw svg{width:100%; height:100%}
+.serdraw.core{width:140px; height:98px}
+.sername{font-size:12px; font-weight:600; overflow-wrap:anywhere}
+.sersize{font-size:11px; color:var(--muted)}
+.serflag{display:inline-block; margin-top:2px; font-size:10.5px; color:var(--ink-2); border:1px solid var(--line-2); border-radius:2px; padding:0 4px}
+.serassay{font-size:11px; color:var(--muted)}
+.serbest{font-size:12px; color:var(--ink)}
+.serprompt{margin:0; font-size:11.5px; color:var(--ink-2)}
+.serprompt.warn,.snote.warn{color:var(--warn)}
+.serother{margin:4px 0 0; padding-left:16px; font-size:11px; color:var(--ink-2); overflow-wrap:anywhere}
+#ser-table-wrap{margin-top:14px}
+.sergrid{display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap}
+.sertblwrap{overflow:auto; max-width:100%; margin-top:8px; border:1px solid var(--line)}
+.sertbl{border-collapse:collapse; font-size:12px; width:max-content; min-width:100%}
+.sertbl th,.sertbl td{border:1px solid var(--line); padding:2px 6px; text-align:center; vertical-align:middle}
+.sertbl thead th{background:var(--panel-2); position:sticky; top:0}
+.serth{all:unset; cursor:pointer; font-weight:600; color:var(--ink)}
+.serth:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.serstruct{text-align:left; font-weight:400; color:var(--muted); white-space:nowrap}
+.sercell svg{width:92px; height:64px; color:var(--ink)}
+.sercell.none{color:var(--muted)}
+.serh{color:var(--muted)}
+.sercell.val{min-width:5em}
+.serlegend{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:8px; font-size:11px}
+.serramp{width:120px; height:10px; border:1px solid var(--line-2);
+  background:linear-gradient(90deg,rgb(222,235,247),rgb(158,202,225),rgb(66,146,198),rgb(8,81,156))}
+.serchip{padding:1px 8px; border-radius:2px; font-size:11px; font-weight:600}
+@media (max-width:900px){
+  .ser .serbody{max-height:none}
+  .sergroups{grid-template-columns:minmax(0,1fr)}
+}

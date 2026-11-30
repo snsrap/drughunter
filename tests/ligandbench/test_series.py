@@ -251,7 +251,7 @@ def test_rgroups_are_bounded_and_say_so(monkeypatch):
     t = series.rgroups(meta, rows, "c1ccccc1")
     assert t["bounded"] and t["n_attempted"] == 3 and len(t["rows"]) <= 3
     assert "first 3 of 5" in t["bound_note"]
-    assert MAX_RGROUP_COMPOUNDS == 500
+    assert MAX_RGROUP_COMPOUNDS == 300
 
 
 def test_the_table_without_an_assay_or_target_has_no_measurement():

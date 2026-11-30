@@ -115,3 +115,10 @@ export function deletePredictions(datasetId, key){ return post("/api/dataset/pre
 /* One row's model attributions (per atom, fragment, descriptor), computed on request for that row
    only and kept by the server. */
 export function explainRow(body){ return post("/api/dataset/explain", body); }
+
+/* The series view: the dataset's scaffold groups with their statistics, and one series' R-group
+   table (with the kept predictions joined on). Both are computed by the server and kept. */
+export function datasetSeries(id, minSize){
+  return request("/api/dataset/series?id=" + encodeURIComponent(id) + "&min_size=" + encodeURIComponent(minSize));
+}
+export function datasetSeriesRgroups(body){ return post("/api/dataset/series/rgroups", body); }
