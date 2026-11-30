@@ -20,7 +20,9 @@ const reg = {kind: "regression", units: "pKi", prediction: 6.1234, tolerance: 1e
 test("a signed number always shows its direction, and zero has none", () => {
   assert.equal(X.signed(0.1234), "+0.123");
   assert.equal(X.signed(-0.1234), "−0.123");
-  assert.equal(X.signed(0.0001), "0.000");
+  assert.equal(X.signed(0.0001), "+1.0e-4");
+  assert.equal(X.signed(-0.0001), "−1.0e-4");
+  assert.equal(X.signed(0), "0.000");
   assert.equal(X.signed(NaN), "—");
 });
 
@@ -48,6 +50,7 @@ test("a multiclass model shows the predicted class unless another is asked for",
   assert.equal(X.pickClass(ex).class, "b");
   assert.equal(X.pickClass(ex, "c").class, "c");
   assert.equal(X.pickClass(ex, "zzz").class, "b");
+  assert.equal(X.pickClass({classes: [{class: 0}, {class: 1}]}, "1").class, 1);
   assert.equal(X.pickClass({kind: "regression", classes: [block(null, 0, 0)]}).class, null);
 });
 
