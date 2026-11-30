@@ -61,6 +61,8 @@ from .schemas import (
     ProjectSaveRequest,
     ScoreQuery,
     ScoreRequest,
+    SeriesRequest,
+    SeriesRgroupsRequest,
     SimilarityJobQuery,
     SimilarityNeighboursRequest,
     SimilarityPairsRequest,
@@ -188,6 +190,13 @@ class Api:
                 ExperimentHealthQuery.parse(r.query)
             ),
             ("POST", "/api/experiments/recover"): lambda r: s.recover_experiments(),
+            # Series: scaffold groups, statistics, R-group tables (series.py).
+            ("GET", "/api/dataset/series"): lambda r: s.dataset_series(
+                SeriesRequest.parse(r.query)
+            ),
+            ("POST", "/api/dataset/series/rgroups"): lambda r: s.dataset_series_rgroups(
+                SeriesRgroupsRequest.parse(r.body)
+            ),
             # Similarity: fingerprints, neighbours, threshold pairs (similarity.py).
             ("GET", "/api/dataset/similarity"): lambda r: s.similarity_status(
                 DatasetIdRequest.parse(r.query)

@@ -43,6 +43,8 @@ ALLOWED = {
     # Fingerprint, neighbour and threshold-pair jobs: files and states, through whatever
     # tool and store it is handed.
     "similarity": {"errors", "assay", "training"},
+    # Series view: cache keys and files, and kept predictions joined to a table.
+    "series": {"assay", "export"},
     "buffer": {"errors"},
     "project": {"errors"},
     "dataset": {"errors"},
@@ -56,7 +58,7 @@ ALLOWED = {
     "schemas": {"errors", "validate"},
     # The service sees tools only through its own protocols.
     "service": STORES
-    | {"errors", "schemas", "pockets", "rowquery", "export", "assay", "neighbourhood"},
+    | {"errors", "schemas", "pockets", "rowquery", "export", "assay", "neighbourhood", "series"},
     "web": {"errors", "schemas", "service", "export"},
     "server": SHARED
     | ADAPTERS

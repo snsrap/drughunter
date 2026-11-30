@@ -123,3 +123,10 @@ export function similarityPrepare(id){ return post("/api/dataset/similarity/prep
 export function similarityJob(id){ return request("/api/dataset/similarity/job?id=" + encodeURIComponent(id)); }
 export function similarityCancel(id){ return post("/api/dataset/similarity/cancel", {id}); }
 export function similarityMolecule(body){ return post("/api/dataset/similarity/molecule", body); }
+
+/* The series view: the dataset's scaffold groups with their statistics, and one series' R-group
+   table (with the kept predictions joined on). Both are computed by the server and kept. */
+export function datasetSeries(id, minSize){
+  return request("/api/dataset/series?id=" + encodeURIComponent(id) + "&min_size=" + encodeURIComponent(minSize));
+}
+export function datasetSeriesRgroups(body){ return post("/api/dataset/series/rgroups", body); }
