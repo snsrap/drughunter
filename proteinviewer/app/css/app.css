@@ -377,6 +377,7 @@ table.gt tbody tr:last-child td{border-bottom:0}
    panel's header, model bar and pager leave -- not a share of a fixed minimum. The summary, training
    and registry panels follow below it in the column's scroll. */
 .center > .mol.page{flex:none; order:-1; height:100%; min-height:420px}
+.center > .mol.page.closed{height:auto; min-height:0}
 @media (max-width:900px){
   .center > .mol.page{order:0; height:auto; min-height:0}
   .center:has(> #trn-panel){overflow-y:visible}
