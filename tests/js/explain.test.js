@@ -97,3 +97,38 @@ test("the disclaimer says these are model attributions", () => {
   assert.match(X.DISCLAIMER, /model attributions/);
   assert.match(X.DISCLAIMER, /not a mechanism or an SAR claim/);
 });
+
+test("each push in the accounting has a signed share of the largest one; the base has none", () => {
+  const cls = block(null, 5, 0.3), a = X.accounting(reg, cls);
+  const by = Object.fromEntries(a.rows.map(r => [r.key, r.bar]));
+  assert.equal(by.base, null);
+  assert.equal(by.atoms, 1);                                 // 0.3 is the largest of 0.3, 0.3, -0.1
+  assert.ok(Math.abs(by.absent + 1 / 3) < 1e-9);
+  assert.equal(a.unit, "pKi");
+  assert.equal(X.accounting({kind: "binary", positive_class: "a"}, cls).unit, "log odds");
+});
+
+test("a margin with no pushes has no bars rather than dividing by zero", () => {
+  const flat = block(null, 5, 0, {descriptor_total: 0, absent: {total: 0, terms: []}});
+  assert.ok(X.accounting(reg, flat).rows.every(r => r.bar === null));
+});
+
+test("stepping: the rows either side of a row on the page, none past the ends", () => {
+  const rows = [{row_id: 4}, {row_id: 9}, {row_id: 2}];
+  assert.deepEqual([X.position(rows, 9).prev.row_id, X.position(rows, 9).next.row_id, X.position(rows, 9).i, X.position(rows, 9).n], [4, 2, 1, 3]);
+  assert.equal(X.position(rows, 4).prev, null);
+  assert.equal(X.position(rows, 2).next, null);
+  assert.deepEqual(X.position(rows, 77), {i: -1, n: 3, prev: null, next: null});
+  assert.equal(X.position(null, 1).n, 0);
+});
+
+test("an explanation is remembered per dataset, row and model, and only the last few", () => {
+  const k = (d, r, e) => X.cacheKey({dataset: d, row: r, experiment: e});
+  assert.notEqual(k("a", 1, "m"), k("a", 1, "n"));
+  assert.notEqual(k("a", 1, "m"), k("b", 1, "m"));
+  const c = new Map();
+  for (let i = 0; i < 5; i++) X.remember(c, k("a", i, "m"), i, 3);
+  assert.deepEqual([...c.values()], [2, 3, 4]);
+  X.remember(c, k("a", 2, "m"), "again", 3);                 // seen again: newest, not duplicated
+  assert.deepEqual([...c.values()], [3, 4, "again"]);
+});
