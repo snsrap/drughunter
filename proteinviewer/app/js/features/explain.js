@@ -22,6 +22,7 @@ const latest = makeLatest();
    the dataset, row and model it is for, so it can be shown again without asking. */
 let task = {target: null, status: "idle", error: ""};
 const cache = new Map();             /* cacheKey -> {ex, cls}: the explanations seen on this page */
+let seenLoads = 0;
 let open = false;                    /* the inspector view, which takes the place of the cards */
 let showIdx = false, showNote = false;
 const sections = new Set();          /* which <details> are open, kept across redraws */
@@ -39,7 +40,8 @@ async function ask(){
     const ex = await api.explainRow(X.requestBody(ds, row, pick.id));
     /* Whatever the answer is for, it is kept under that: asking again for it costs nothing. */
     X.remember(cache, X.cacheKey(target), {ex, cls: undefined});
-    if (!latest.current(ticket)) return;
+    /* Stepped away and back meanwhile: the answer is kept, so draw it rather than the button. */
+    if (!latest.current(ticket)){ commit(); return; }
     task = {target: null, status: "idle", error: ""};
   }catch(err){
     if (!latest.current(ticket)) return;
@@ -50,6 +52,10 @@ async function ask(){
 
 /* What is open now decides what may be shown. */
 function current(){
+  /* A model may have been replaced under the same id since the list was last read, so what was
+     explained is not trusted across a reload of the list. */
+  const loads = predict.modelListLoads();
+  if (loads !== seenLoads){ seenLoads = loads; cache.clear(); }
   const ds = state.dataset.ready, row = state.mol.sel, pick = predict.chosen();
   const now = ds && row ? {dataset: ds.dataset_id, row: row.row_id, experiment: pick.id} : null;
   if (task.target && !X.sameTarget(task.target, now)){

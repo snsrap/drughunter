@@ -56,6 +56,8 @@ export function teardown(){ stop(); }
 
 /* ---------------- the models ---------------- */
 
+let listLoads = 0;                   /* how many times the model list has been read: a model may have been replaced since */
+
 async function loadModels(){
   const ticket = listLatest.issue();
   models = Object.assign({}, models, {status: "loading", error: ""});
@@ -64,6 +66,7 @@ async function loadModels(){
     const j = await api.experiments(false);
     if (!listLatest.current(ticket)) return;
     models = {status: "ready", items: j.experiments || [], error: ""};
+    listLoads++;
   }catch(err){
     if (!listLatest.current(ticket)) return;
     const e = info(err);
@@ -77,6 +80,7 @@ async function loadModels(){
 const options = () => P.selectorOptions(models.items, true);
 
 /* The model chosen in the selector, for the inspector's explanation: its id and option. */
+export const modelListLoads = () => listLoads;
 export const chosen = () => ({id: choice, option: options().find(o => o.id === choice) || null});
 
 /* ---------------- the job ---------------- */
