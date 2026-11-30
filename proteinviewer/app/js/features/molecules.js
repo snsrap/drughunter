@@ -109,7 +109,8 @@ function card(r, ds, sel){
     attr(r.label + (r.training_eligible ? "" : " — not used for training") + " · double-click or press E to explain a prediction") + "'>" + inner +
     "<span class='mname'>" + esc(r.label) + "</span>" +
     "<span class='mval mono'>" + esc(M.targetText(r, ds)) + "</span>" +
-    P.cardPredictions(r, ds.schema).map(p => "<span class='mpred mono' title='" + attr("Predicted by " + p.label + " — " + p.title) + "'>≈ " + esc(p.text) + "</span>").join("") + "</button>";
+    ((preds) => preds.map(p => "<span class='mpred mono' title='" + attr("Predicted by " + p.label + " — " + p.title) + "'>≈ " +
+      (preds.length > 1 ? esc(p.label) + " " : "") + esc(p.text) + "</span>").join(""))(P.cardPredictions(r, ds.schema)) + "</button>";
 }
 
 function renderDetail(ds, row){

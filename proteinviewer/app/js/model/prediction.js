@@ -204,8 +204,9 @@ export function cellText(col, value){
   if (col.type === "number"){
     const u = col.meta && col.meta.units ? " " + col.meta.units : "";
     /* prediction minus measurement: the sign is the point */
-    const sign = col.meta && col.meta.output === "error" && value > 0 ? "+" : "";
-    return sign + metricNumber(value) + u;
+    const num = metricNumber(value);
+    const sign = col.meta && col.meta.output === "error" && value > 0 && !/^0(\.0*)?$/.test(num) ? "+" : "";
+    return sign + num + u;
   }
   return String(value);
 }

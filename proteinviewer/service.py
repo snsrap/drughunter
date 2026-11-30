@@ -1177,7 +1177,6 @@ class ViewerService:
                 }
                 if "class" in out:
                     meta["class"] = out["class"]
-                meta_out = meta
                 outputs.append({**out, "label": label})
                 columns.append(
                     rowquery.Column(
@@ -1204,7 +1203,7 @@ class ViewerService:
                             "number",
                             "prediction",
                             lambda r, v=values, k=out["key"]: _difference(v, k, r),
-                            {**meta_out, "output": "error", "units": target_units},
+                            {**meta, "output": "error", "units": target_units},
                         )
                     )
             sets.append(

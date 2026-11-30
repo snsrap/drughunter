@@ -67,6 +67,14 @@ function current(){
   return {ds, row, pick, entry};
 }
 
+/* Leave the inspector: the cards come back, on the ligand last looked at. */
+function closeInspector(){
+  open = false;
+  commit();
+  const picked = document.querySelector("#mol-grid .mcard[aria-pressed=true]");
+  if (picked && picked.scrollIntoView) picked.scrollIntoView({block: "nearest"});
+}
+
 function step(delta){
   const row = state.mol.sel, page = state.mol.page;
   if (!row || !page) return;
@@ -184,13 +192,13 @@ export function bind(){
     ev.preventDefault();
     if (what === "prev") step(-1);
     else if (what === "next") step(1);
-    else if (what === "close"){ open = false; commit(); }
+    else if (what === "close") closeInspector();
     else if (!open) explainSelected();
   });
   box.onclick = ev => {
     const hit = id => ev.target.closest("#" + id);
     if (hit("ex-go")) explainSelected();
-    else if (hit("ex-close")){ open = false; commit(); }
+    else if (hit("ex-close")) closeInspector();
     else if (hit("ex-prev")) step(-1);
     else if (hit("ex-next")) step(1);
     else if (hit("ex-note-tog")){
