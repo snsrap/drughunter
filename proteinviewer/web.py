@@ -47,6 +47,7 @@ from .schemas import (
     ExperimentQuery,
     ExperimentRegisterRequest,
     ExperimentUpdateRequest,
+    ExplainRequest,
     GenerateRequest,
     JobQuery,
     PocketRequest,
@@ -147,6 +148,7 @@ class Api:
             ("GET", "/api/dataset/predict"): lambda r: s.prediction_status(
                 PredictionQuery.parse(r.query)
             ),
+            ("POST", "/api/dataset/explain"): lambda r: s.explain_row(ExplainRequest.parse(r.body)),
             ("POST", "/api/dataset/predict/cancel"): lambda r: s.cancel_prediction(
                 PredictionQuery.parse(r.body)
             ),

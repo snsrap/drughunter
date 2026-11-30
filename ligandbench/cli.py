@@ -9,6 +9,7 @@
     train DIR --out RUN --seed N --production-strategy S
                                         tune, evaluate and refit an XGBoost model into RUN
     predict RUN DIR --out OUT           apply a registered run's model to every row of a dataset
+    explain RUN SMILES --out OUT        model attributions for one molecule
 
 Every command prints one JSON object. The exit code says whose problem a
 failure is -- 2 a file or choice that cannot be used, 3 RDKit or XGBoost missing -- and the
@@ -29,7 +30,7 @@ from pathlib import Path
 
 from . import __version__
 from .columns import describe_columns, structure_candidates
-from .errors import BadInput, LigandbenchError, ToolUnavailable
+from .errors import BadInput, Internal, LigandbenchError, ToolUnavailable
 from .table import parse_csv
 
 
@@ -55,6 +56,7 @@ def _rdkit():
 def cmd_info(a) -> int:
     chem = _rdkit()
     from .depict import DEPICTION_VERSION
+    from .explain import EXPLAIN_VERSION
     from .features import FEATURISER_VERSION
     from .predict import RUN_SCHEMAS
     from .summary import SUMMARY_VERSION
@@ -74,6 +76,7 @@ def cmd_info(a) -> int:
             "summary": SUMMARY_VERSION,
             "featuriser": FEATURISER_VERSION,
             "predicts": list(RUN_SCHEMAS),
+            "explain": EXPLAIN_VERSION,
         }
     )
     return 0
@@ -350,6 +353,32 @@ def cmd_predict(a) -> int:
     return 0
 
 
+def cmd_explain(a) -> int:
+    """Explain the run's prediction for one SMILES, writing ``explanation.json`` into the
+    existing directory ``--out``. Refuses a model this build cannot apply, as ``predict`` does.
+    """
+    _rdkit()
+    from .explain import explain
+    from .model import load_model
+    from .predict import check
+    from .split import canonical_json
+    from .train import require_xgboost
+
+    require_xgboost()
+    out = Path(a.out)
+    if not out.is_dir():
+        raise BadInput("--out %s must be an existing directory" % out)
+    check(a.run_dir)
+    scaffolds = None
+    path = Path(a.run_dir) / "scaffolds.json"
+    if path.is_file():
+        scaffolds = _read_json(path)
+    result = explain(load_model(a.run_dir), a.smiles, training_scaffolds=scaffolds)
+    _write_atomic(out / "explanation.json", canonical_json(result))
+    _out({"status": "completed", "smiles": result["smiles"]})
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="ligandbench", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="command", required=True)
@@ -392,6 +421,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("dataset", help="a ready dataset's directory (rows.json)")
     p.add_argument("--out", required=True, help="an existing directory for predictions.json")
     p.set_defaults(run=cmd_predict)
+    p = sub.add_parser("explain", help="per-atom and per-fragment attributions for one molecule")
+    p.add_argument("run_dir", help="the run directory (run.json, model.json, features.json)")
+    p.add_argument("smiles", help="the molecule to explain")
+    p.add_argument("--out", required=True, help="an existing directory for explanation.json")
+    p.set_defaults(run=cmd_explain)
     return ap
 
 
@@ -402,6 +436,9 @@ def main(argv: list[str] | None = None) -> int:
     except ToolUnavailable as err:
         _out({"error": str(err), "kind": "unavailable"})
         return 3
+    except Internal as err:
+        _out({"error": str(err), "kind": "internal"})
+        return 4
     except (LigandbenchError, ValueError, OSError) as err:
         payload = {"error": str(err), "kind": "bad-input"}
         if getattr(err, "code", None):

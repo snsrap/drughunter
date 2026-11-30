@@ -70,6 +70,9 @@ class Ligandbench:
             "depiction": self.info.get("depiction", ""),
             "summary": self.info.get("summary", ""),
             "xgboost": self.info.get("xgboost", ""),
+            # What a cached explanation is made under: a bump of either is a new entry.
+            "featuriser": self.info.get("featuriser", ""),
+            "explain": self.info.get("explain", ""),
             "python": self.python or "",
         }
 
@@ -302,6 +305,26 @@ class Ligandbench:
         if returncode == 3:
             raise ToolUnavailable(message, self.name)
         raise ToolFailed(message, self.name)
+
+    # -- explanation -------------------------------------------------------
+    def explanation_unavailable(self) -> str | None:
+        """Why this installation cannot explain a prediction, or None when it can."""
+        reason = self.prediction_unavailable()
+        if reason:
+            return reason
+        if "explain" not in self.info:
+            return "this ligandbench cannot explain a prediction (it predates attribution)"
+        return None
+
+    def explain(self, run_dir: str, smiles: str) -> dict:
+        """The attributions of the saved model in ``run_dir`` for one structure."""
+        with tempfile.TemporaryDirectory(prefix="ligandbench-") as out:
+            self._call(self._cmd("explain", run_dir, "--out", out, "--", smiles))
+            try:
+                with open(os.path.join(out, "explanation.json"), encoding="utf-8") as fh:
+                    return json.load(fh)
+            except (OSError, ValueError) as exc:
+                raise ToolFailed("ligandbench wrote no explanation: %s" % exc, self.name) from exc
 
     # -- plumbing ----------------------------------------------------------
     def _require(self) -> None:

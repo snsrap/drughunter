@@ -7,7 +7,7 @@ cannot be used from an installation that cannot run.
 
 from __future__ import annotations
 
-__all__ = ["LigandbenchError", "BadInput", "ToolUnavailable"]
+__all__ = ["LigandbenchError", "BadInput", "ToolUnavailable", "Internal"]
 
 
 class LigandbenchError(Exception):
@@ -22,3 +22,9 @@ class BadInput(LigandbenchError, ValueError):
 
 class ToolUnavailable(LigandbenchError):
     """RDKit is not importable here."""
+
+
+class Internal(LigandbenchError):
+    """An invariant of ligandbench's own failed on input that was fine: not the caller's
+    problem, so not a bad request (exit 4, which the server reports as a tool failure).
+    """

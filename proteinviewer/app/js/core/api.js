@@ -111,3 +111,7 @@ export function predictionProgress(id){ return request("/api/dataset/predict?id=
 export function cancelPrediction(id){ return post("/api/dataset/predict/cancel", {id}); }
 export function datasetPredictions(datasetId){ return request("/api/dataset/predictions?dataset_id=" + encodeURIComponent(datasetId)); }
 export function deletePredictions(datasetId, key){ return post("/api/dataset/predictions/delete", {dataset_id: datasetId, key}); }
+
+/* One row's model attributions (per atom, fragment, descriptor), computed on request for that row
+   only and kept by the server. */
+export function explainRow(body){ return post("/api/dataset/explain", body); }

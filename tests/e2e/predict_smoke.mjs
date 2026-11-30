@@ -46,7 +46,7 @@ const problems = [], failures = [], external = [], posts = [];
 page.on("console", m => { if (m.type() === "error" && !/^Failed to load resource/.test(m.text())) problems.push(m.text()); });
 page.on("pageerror", e => problems.push("pageerror: " + e.message));
 page.on("response", r => { const u = r.url(); if (r.status() >= 400 && !u.endsWith("/favicon.ico") && !u.includes("/api/dataset?")) problems.push(r.status() + " " + u); });
-page.on("request", r => { if (r.method() === "POST" && /\/api\/dataset\/(predict|rows)$/.test(new URL(r.url()).pathname)) posts.push({ path: new URL(r.url()).pathname, body: JSON.parse(r.postData() || "{}") }); });
+page.on("request", r => { if (r.method() === "POST" && /\/api\/dataset\/(predict|rows|explain)$/.test(new URL(r.url()).pathname)) posts.push({ path: new URL(r.url()).pathname, body: JSON.parse(r.postData() || "{}") }); });
 await context.route(u => !u.href.startsWith("http://127.0.0.1"), route => {
   if (!/(^|\.)(googleapis|gstatic)\.com$/.test(new URL(route.request().url()).hostname)) external.push(route.request().url());
   return route.abort();
@@ -151,6 +151,27 @@ await page.waitForSelector("#mol-detail table.pred");
 const det = await tc("#mol-detail");
 check("the detail shows it as a prediction, apart from measurements, with units", det.includes("Predictions (not measurements)") && det.includes("pKi") && det.includes("HIV protease Ki"));
 await shot("table", "#mtab");
+
+console.log("why this prediction");
+const explains = () => posts.filter(p => p.path === "/api/dataset/explain");
+check("nothing was explained by predicting, sorting or inspecting", explains().length === 0);
+check("the inspector asks for a model first (the page was reloaded, so none is chosen)", await page.locator("#ex-go").isDisabled() && (await tc("#ex-panel")).includes("Choose a model"));
+await page.selectOption("#pr-model", { label: opt });
+check("and offers it once one is chosen", await page.locator("#ex-go").isEnabled());
+await page.click("#ex-go");
+await page.waitForSelector("#ex-panel .exmap svg", { timeout: 60000 });
+const ex = await tc("#ex-panel");
+check("one request, for the one row, the open dataset and the chosen model",
+  explains().length === 1 && Object.keys(explains()[0].body).sort().join() === "dataset_id,experiment_id,row_id" && explains()[0].body.dataset_id === B);
+check("it states the units, the margin accounting, fragments, descriptors and the absent-bit bucket",
+  ["pKi", "Base value", "Atom terms", "Whole-molecule descriptors", "Absent / unmapped fingerprint terms", "= Raw margin", "Fragments", "Strongest atoms"].every(t => ex.includes(t)), ex.slice(0, 300));
+check("it says these are model attributions, and names the scaffold status without claiming reliability",
+  ex.includes("model attributions, not a mechanism or an SAR claim") && /scaffold/i.test(ex) && ex.includes("not a validated applicability domain"));
+check("the legend is a zero-centred scale", (await page.locator("#ex-panel .exlegend").count()) === 1 && (await tc("#ex-panel .exticks")).includes("0 pKi"));
+await shot("explain", "#ex-panel");
+await page.locator("#mol-grid .mcard").nth(1).click();
+await page.waitForFunction(() => !document.querySelector("#ex-panel .exmap"));
+check("selecting another ligand clears the explanation", await page.locator("#ex-go").isVisible());
 
 console.log("a model that is deleted");
 const exp = (await api("/api/experiments")).experiments[0];
