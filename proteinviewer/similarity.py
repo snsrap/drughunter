@@ -312,6 +312,11 @@ class Similarity:
             return {"state": "done", "cache": "hit", "key": key, "result": found}
         return self._start(PAIRS, spec)
 
+    def fingerprints_path(self, dataset_id: str) -> str:
+        """Where a dataset's prepared fingerprints are, for a tool that reads them itself."""
+        key, _ = self._need_fingerprints(dataset_id)
+        return str(self._dir(dataset_id, key) / "fingerprints.json")
+
     def _need_fingerprints(self, dataset_id: str) -> tuple[str, dict]:
         versions = self._versions()
         meta = self.datasets.get(dataset_id)

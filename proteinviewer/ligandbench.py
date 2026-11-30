@@ -410,6 +410,69 @@ class Ligandbench:
             raise ToolUnavailable(message, self.name)
         raise ToolFailed(message, self.name)
 
+    # -- activity cliffs ----------------------------------------------------
+    def cliffs_unavailable(self) -> str | None:
+        """Why this installation cannot rank cliffs or compare a pair, or None."""
+        if not self.available:
+            return "ligandbench does not run in %s (it needs RDKit)" % (
+                self.python or "this Python"
+            )
+        if "cliffs" not in self.info:
+            return "this ligandbench predates the activity-cliff definition"
+        return None
+
+    def cliffs_versions(self) -> dict:
+        """What a cliff list and a comparison are made under: the definition's and the MCS
+        version, its fixed settings, RDKit and ligandbench.
+        """
+        info = self.info
+        return {
+            "ligandbench": info.get("version", ""),
+            "rdkit": info.get("rdkit", ""),
+            "cliffs": info.get("cliffs", ""),
+            "mcs": info.get("mcs", ""),
+            "mcs_settings": info.get("mcs_settings", {}),
+        }
+
+    def cliffs(
+        self,
+        dataset_dir: str,
+        *,
+        fingerprints: str | None = None,
+        pairs: str | None = None,
+        min_similarity: float | None = None,
+        min_delta: float | None = None,
+        limit: int | None = None,
+    ) -> dict:
+        """The cliff definition applied to a dataset (one short command). Without
+        ``fingerprints`` and ``pairs`` it says only whether the view is refused.
+        """
+        args = ["cliffs", dataset_dir]
+        if fingerprints:
+            args += ["--fingerprints", fingerprints]
+        if pairs:
+            args += ["--pairs", pairs]
+        if min_similarity is not None:
+            args += ["--min-similarity", repr(float(min_similarity))]
+        if min_delta is not None:
+            args += ["--min-delta", repr(float(min_delta))]
+        if limit is not None:
+            args += ["--limit", str(int(limit))]
+        return self._call(self._cmd(*args))
+
+    def start_mcs(
+        self, smiles_a: str, smiles_b: str, timeout: float, out_dir: str
+    ) -> subprocess.Popen:
+        """Start ``ligandbench mcs`` for one pair; it writes ``plain.json`` into the existing
+        ``out_dir`` first. The caller waits for it and hands what it printed to
+        :meth:`similarity_outcome`.
+        """
+        return self._start(
+            self._cmd(
+                "mcs", "--timeout", repr(float(timeout)), "--out", out_dir, "--", smiles_a, smiles_b
+            )
+        )
+
     def _start(self, cmd: list[str]) -> subprocess.Popen:
         """A child in a group of its own, held to one thread, for a job that can be cancelled."""
         self._require()

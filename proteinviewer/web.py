@@ -37,6 +37,8 @@ from .errors import (
 from .export import Download
 from .schemas import (
     BufferRequest,
+    CliffPairRequest,
+    CliffsRequest,
     DatasetExportRequest,
     DatasetIdRequest,
     DatasetResolveRequest,
@@ -205,6 +207,20 @@ class Api:
             ),
             ("POST", "/api/dataset/similarity/cancel"): lambda r: s.similarity_cancel(
                 SimilarityJobQuery.parse(r.body)
+            ),
+            # Activity cliffs: the ranked list, one pair's comparison, the model overlay.
+            ("POST", "/api/dataset/cliffs"): lambda r: s.cliffs_list(CliffsRequest.parse(r.body)),
+            ("POST", "/api/dataset/cliffs/compare"): lambda r: s.cliffs_compare(
+                CliffPairRequest.parse(r.body)
+            ),
+            ("GET", "/api/dataset/cliffs/compare"): lambda r: s.cliffs_job(
+                SimilarityJobQuery.parse(r.query)
+            ),
+            ("POST", "/api/dataset/cliffs/compare/cancel"): lambda r: s.cliffs_cancel(
+                SimilarityJobQuery.parse(r.body)
+            ),
+            ("GET", "/api/dataset/cliffs/models"): lambda r: s.cliffs_models(
+                CliffPairRequest.parse(r.query)
             ),
         }
 

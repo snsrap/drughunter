@@ -33,6 +33,8 @@ from .pockets import residue_list, spheres_pdb
 from .project import Project, ProjectStore, csv_text, resolve_destination, safe_name
 from .schemas import (
     BufferRequest,
+    CliffPairRequest,
+    CliffsRequest,
     DatasetExportRequest,
     DatasetIdRequest,
     DatasetResolveRequest,
@@ -411,6 +413,7 @@ class ViewerService:
         predictions: Any = None,
         explanations: Any = None,
         similarity: Any = None,
+        cliffs: Any = None,
     ):
         self.version = version
         self.training = training
@@ -422,6 +425,8 @@ class ViewerService:
         # Fingerprints, neighbours and threshold pairs, cached background jobs
         # (similarity.py); None without a dataset directory.
         self.similarity = similarity
+        # The cliff list and one pair's comparison (cliffs.py); None without similarity.
+        self.cliffs = cliffs
         # None when the registry could not be opened; then the experiment routes
         # answer 503 with ``experiments_error`` and nothing else is affected.
         self.experiments = experiments
@@ -474,6 +479,7 @@ class ViewerService:
             if self.predictions
             else {"available": False},
             "similarity": self.similarity.describe() if self.similarity else {"available": False},
+            "cliffs": self.cliffs.describe() if self.cliffs else {"available": False},
         }
 
     def _datasets_status(self) -> dict:
@@ -1631,3 +1637,32 @@ class ViewerService:
 
     def similarity_cancel(self, req: SimilarityJobQuery) -> dict:
         return self._similarity().cancel(req.job_id)
+
+    # -- activity cliffs: the ranked list, one pair compared, the model overlay -------------
+    def _cliffs(self):
+        if self.cliffs is None:
+            raise Conflict(
+                "activity cliffs are not available: this server has no dataset directory"
+            )
+        return self.cliffs
+
+    def cliffs_list(self, req: CliffsRequest) -> dict:
+        """The ranked cliffs of a dataset, or what the answer is waiting for (a similarity job)."""
+        self._store().get(req.dataset_id)
+        return self._cliffs().view(req.dataset_id, req.min_similarity, req.min_delta, req.limit)
+
+    def cliffs_compare(self, req: CliffPairRequest) -> dict:
+        """Start the on-demand common-substructure comparison of one pair (a cancellable job)."""
+        self._store().get(req.dataset_id)
+        return self._cliffs().compare(req.dataset_id, req.row_a, req.row_b, req.timeout)
+
+    def cliffs_job(self, req: SimilarityJobQuery) -> dict:
+        return self._cliffs().progress(req.job_id)
+
+    def cliffs_cancel(self, req: SimilarityJobQuery) -> dict:
+        return self._cliffs().cancel(req.job_id)
+
+    def cliffs_models(self, req: CliffPairRequest) -> dict:
+        """Each kept model's predictions for the pair, beside the measurements (contract C5)."""
+        self._store().get(req.dataset_id)
+        return self._cliffs().models(req.dataset_id, req.row_a, req.row_b)
