@@ -10,7 +10,8 @@
     "e2e:training": "node tests/e2e/training_smoke.mjs",
     "e2e:registry": "node tests/e2e/registry_smoke.mjs",
     "e2e:predict": "node tests/e2e/predict_smoke.mjs",
-    "e2e:export": "node tests/e2e/export_smoke.mjs"
+    "e2e:export": "node tests/e2e/export_smoke.mjs",
+    "e2e:cliffs": "node tests/e2e/cliffs_smoke.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.49.1"
