@@ -43,6 +43,11 @@ ALLOWED = {
     # Fingerprint, neighbour and threshold-pair jobs: files and states, through whatever
     # tool and store it is handed.
     "similarity": {"errors", "assay", "training"},
+    # The map: layouts and colours kept beside the fingerprints; reads rows and predictions,
+    # knows no molecule.
+    "space": {"errors", "assay", "export"},
+    # Series view: cache keys and files, and kept predictions joined to a table.
+    "series": {"assay", "export"},
     "buffer": {"errors"},
     "project": {"errors"},
     "dataset": {"errors"},
@@ -54,14 +59,26 @@ ALLOWED = {
     # The cliff list and one pair's comparison: the similarity service's answers and the
     # prediction sets' layout, through whatever tool and stores it is handed.
     "cliffs": {"errors", "assay", "export", "training"},
+    # Pure: neighbour entries, rows and kept predictions in, the molecule detail's view out.
+    "neighbourhood": {"assay", "export"},
     "schemas": {"errors", "validate"},
     # The service sees tools only through its own protocols.
-    "service": STORES | {"errors", "schemas", "pockets", "rowquery", "export", "assay"},
+    "service": STORES
+    | {"errors", "schemas", "pockets", "rowquery", "export", "assay", "neighbourhood", "series"},
     "web": {"errors", "schemas", "service", "export"},
     "server": SHARED
     | ADAPTERS
     | STORES
-    | {"service", "web", "predictions", "explanations", "similarity", "cliffs", "__init__"},
+    | {
+        "service",
+        "web",
+        "predictions",
+        "explanations",
+        "similarity",
+        "cliffs",
+        "space",
+        "__init__",
+    },
     "__main__": {"server"},
     "__init__": set(),
 }

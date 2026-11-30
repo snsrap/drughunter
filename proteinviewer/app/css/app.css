@@ -622,4 +622,25 @@ button.info[aria-expanded=true]{background:var(--accent); border-color:var(--acc
 @media (max-width:900px){
   .cltab{max-height:none}
   .clfigs figure{flex-basis:100%}
+
+/* ---------- similar molecules, in the ligand detail ---------- */
+.mdetail .simsec{margin-top:10px; padding-top:4px; border-top:1px solid var(--line)}
+.simsec .simhead{margin:2px 0 6px}
+.simsec .simwait{display:flex; gap:6px; align-items:center; margin:4px 0 6px; color:var(--ink-2)}
+.simsec .simsum{margin:6px 0; padding:5px 8px; background:var(--sunk); border-radius:2px; font-size:11.5px}
+.simsec .simsum[data-kind=prompt]{background:var(--fail-soft)}
+.simsec .simself{display:flex; flex-direction:column; gap:1px; margin:6px 0; font-size:11.5px}
+.simsec ol.nbrs{list-style:none; margin:6px 0 0; padding:0; display:flex; flex-direction:column; gap:6px}
+.simsec .nbr{display:flex; gap:8px; width:100%; padding:5px; text-align:left; color:var(--ink); font:inherit;
+  background:var(--panel); border:1px solid var(--line); border-radius:3px; cursor:pointer}
+.simsec .nbr:hover{border-color:var(--line-2); background:var(--sunk)}
+.simsec .nbr .mdepict{flex:none; width:84px; height:72px}
+.simsec .ntext{display:flex; flex-direction:column; gap:1px; min-width:0; flex:1; font-size:11.5px}
+.simsec .ntext .mname{font-size:12px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.simsec .nsim,.simsec .nval{color:var(--ink-2)}
+.simsec .nval.off{color:var(--muted); font-style:italic}
+.simsec .nrow,.simsec .nid{color:var(--muted); font-size:10.5px}
+.simsec .npred{color:var(--muted); font-size:10.5px; overflow-wrap:anywhere}
+@media (max-width:900px){
+  .simsec .nbr .mdepict{width:72px}
 }

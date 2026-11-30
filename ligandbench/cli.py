@@ -6,12 +6,15 @@
     depict  REQUEST                     SVGs for the SMILES a JSON file lists
     split   DIR --strategy S --seed N   five repeated holdouts of a resolved dataset
     summarize DIR                       the dashboard's numbers for a resolved dataset in DIR
+    series DIR [--min-size N]           scaffold series, their statistics, for a resolved dataset
+    rgroups DIR --scaffold S            the R-group table of one series
     fingerprints DIR --out OUT          ECFP4 and replicate aggregates for a resolved dataset
     neighbours FP --row-id N [--k K]    ranked top-k neighbours of rows of a fingerprint set
     pairs FP --threshold T              every pair of a fingerprint set with similarity >= T
     cliffs DIR [--fingerprints FP --pairs F]
                                         ranked activity cliffs from a threshold-pair answer
     mcs SMILES SMILES [--timeout S]     the atoms two structures share, and those that differ
+    space FP [--seed N] [--max-fit M]   a 2D PCA layout of a fingerprint set (the map)
     train DIR --out RUN --seed N --production-strategy S
                                         tune, evaluate and refit an XGBoost model into RUN
     predict RUN DIR --out OUT           apply a registered run's model to every row of a dataset
@@ -68,7 +71,12 @@ def cmd_info(a) -> int:
     from .mcs import MCS_VERSION
     from .mcs import SETTINGS as MCS_SETTINGS
     from .predict import RUN_SCHEMAS
+    from .series import LIMITS as SERIES_LIMITS
+    from .series import SERIES_VERSION
     from .similarity import LIMITS, SETTINGS, SIMILARITY_VERSION
+    from .space import LIMITS as SPACE_LIMITS
+    from .space import SETTINGS as SPACE_SETTINGS
+    from .space import SPACE_VERSION
     from .summary import SUMMARY_VERSION
 
     try:
@@ -88,11 +96,16 @@ def cmd_info(a) -> int:
             "predicts": list(RUN_SCHEMAS),
             "explain": EXPLAIN_VERSION,
             "similarity": SIMILARITY_VERSION,
+            "series": SERIES_VERSION,
+            "series_limits": SERIES_LIMITS,
             "similarity_settings": SETTINGS,
             "similarity_limits": LIMITS,
             "cliffs": CLIFF_VERSION,
             "mcs": MCS_VERSION,
             "mcs_settings": MCS_SETTINGS,
+            "space": SPACE_VERSION,
+            "space_settings": SPACE_SETTINGS,
+            "space_limits": SPACE_LIMITS,
         }
     )
     return 0
@@ -200,6 +213,50 @@ def _read_json(path: Path) -> dict:
     if not isinstance(payload, dict):
         raise BadInput("%s is not a ligandbench dataset file" % path)
     return payload
+
+
+def _dataset_files(directory: str) -> tuple[dict, list]:
+    base = Path(directory)
+    return _read_json(base / "dataset.json"), _read_json(base / "rows.json").get("rows")
+
+
+def _min_size(text) -> int:
+    from .series import DEFAULT_MIN_SIZE
+
+    if text is None:
+        return DEFAULT_MIN_SIZE
+    try:
+        return int(text)
+    except ValueError:
+        raise BadInput("the minimum series size must be a whole number, not %r" % text) from None
+
+
+def cmd_series(a) -> int:
+    _rdkit()
+    from .series import build
+
+    meta, rows = _dataset_files(a.directory)
+    try:
+        _out(build(meta, rows, _min_size(a.min_size)))
+    except (KeyError, TypeError, AttributeError):
+        raise BadInput(
+            "%s is not a ligandbench dataset (dataset.json and rows.json)" % a.directory
+        ) from None
+    return 0
+
+
+def cmd_rgroups(a) -> int:
+    _rdkit()
+    from .series import rgroups
+
+    meta, rows = _dataset_files(a.directory)
+    try:
+        _out(rgroups(meta, rows, a.scaffold or "", _min_size(a.min_size), a.assay))
+    except (KeyError, TypeError, AttributeError):
+        raise BadInput(
+            "%s is not a ligandbench dataset (dataset.json and rows.json)" % a.directory
+        ) from None
+    return 0
 
 
 def cmd_summarize(a) -> int:
@@ -507,6 +564,19 @@ def cmd_mcs(a) -> int:
             raise BadInput("--out %s must be an existing directory" % out)
         _write_atomic(out / "plain.json", json.dumps(plain(a.smiles_a, a.smiles_b)))
     _out(compare(a.smiles_a, a.smiles_b, timeout))
+
+
+def cmd_space(a) -> int:
+    """The two-dimensional layout of a prepared fingerprint set (the chemical-space map)."""
+    _rdkit()
+    from .space import DEFAULT_SEED, LIMITS, layout
+
+    try:
+        seed = DEFAULT_SEED if a.seed is None else int(a.seed)
+        max_fit = LIMITS["max_fit"] if a.max_fit is None else int(a.max_fit)
+    except ValueError:
+        raise BadInput("--seed and --max-fit must be whole numbers") from None
+    _out(layout(_read_json(Path(a.fingerprints)), seed=seed, max_fit=max_fit))
     return 0
 
 
@@ -536,6 +606,18 @@ def parser() -> argparse.ArgumentParser:
     p = sub.add_parser("summarize", help="the dashboard's statistics for a resolved dataset")
     p.add_argument("directory", help="the directory resolve wrote dataset.json and rows.json into")
     p.set_defaults(run=cmd_summarize)
+    p = sub.add_parser("series", help="scaffold series of a resolved dataset, with statistics")
+    p.add_argument("directory", help="the directory resolve wrote dataset.json and rows.json into")
+    p.add_argument("--min-size", help="the fewest compounds in a series (default 3)")
+    p.set_defaults(run=cmd_series)
+    p = sub.add_parser("rgroups", help="the R-group table of one series of a resolved dataset")
+    p.add_argument("directory", help="the directory resolve wrote dataset.json and rows.json into")
+    p.add_argument(
+        "--scaffold", required=True, help="the series' Murcko scaffold, as series lists it"
+    )
+    p.add_argument("--min-size", help="the fewest compounds in a series (default 3)")
+    p.add_argument("--assay", help="the assay whose measurement the table shows")
+    p.set_defaults(run=cmd_rgroups)
     p = sub.add_parser("fingerprints", help="ECFP4 fingerprints of a resolved dataset")
     p.add_argument("dataset", help="the directory resolve wrote dataset.json and rows.json into")
     p.add_argument("--out", required=True, help="an existing directory for fingerprints.json")
@@ -567,6 +649,11 @@ def parser() -> argparse.ArgumentParser:
         "--out", help="an existing directory: the undecorated drawings are written first"
     )
     p.set_defaults(run=cmd_mcs)
+    p = sub.add_parser("space", help="a 2D layout (PCA) of a fingerprint set, for the map")
+    p.add_argument("fingerprints", help="a fingerprints.json")
+    p.add_argument("--seed", help="a whole number; chooses the sample above --max-fit (default 0)")
+    p.add_argument("--max-fit", help="the most structures the axes are fitted on")
+    p.set_defaults(run=cmd_space)
     p = sub.add_parser("train", help="tune, evaluate and refit an XGBoost QSAR model")
     p.add_argument(
         "dataset", help="a ready dataset's directory (source.csv, dataset.json, rows.json)"

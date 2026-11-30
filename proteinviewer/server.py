@@ -45,6 +45,7 @@ from .prep import QuickPrep
 from .project import ProjectStore
 from .service import API_VERSION, ViewerService
 from .similarity import Similarity
+from .space import SpaceMap
 from .training import Training
 from .web import LOOPBACK, Api, Handler
 
@@ -163,6 +164,7 @@ def build_service(settings: Settings, work_root: Path) -> ViewerService:
         ),
         similarity=similarity,
         cliffs=Cliffs(ligands, datasets, similarity, work_root / "cliffs", experiments=experiments),
+        space=SpaceMap(ligands, datasets, similarity),
     )
 
 

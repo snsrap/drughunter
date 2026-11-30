@@ -910,6 +910,50 @@ The sidecar's assay configuration is `undeclared` until the resolver records one
 `npm run e2e:export` trains and registers a model, predicts, filters, sorts and pages, presses
 Export and parses both downloads (needs `npm install` and a Chrome: set `CHROME_BIN`).
 
+## Series: scaffolds, statistics, R-group tables
+
+The Series panel on the Ligands page groups the open dataset's molecules by Murcko scaffold, the
+dashboard's own policy, so the counts reconcile with its scaffold concentration (the panel says so
+and the response carries the same numbers under `reconcile`). The science is
+`ligandbench series | rgroups` (see [ligandbench.md](ligandbench.md#series)); the server
+(`proteinviewer/series.py`, `ViewerService.dataset_series*`) runs it, keeps the answer and joins
+the kept predictions on.
+
+| Route | What |
+| --- | --- |
+| `GET /api/dataset/series?id=&min_size=` | The groups (default smallest series 3, 2 to 1000), per-group size and statistics, the container "other small groups", the reconciliation with the dashboard, the limits. |
+| `POST /api/dataset/series/rgroups` `{dataset_id, scaffold, min_size, assay}` | The R-group table of the series whose scaffold the list gave: rows (one per compound), attachment points, substituent drawings, undecomposed molecules with reasons, and one block per kept set of predictions. 400 for the empty scaffold, a scaffold with no compounds, or a group below the minimum. |
+
+Both answers carry `cache: "hit" | "miss"` and `cache_key`. A result is kept at
+`<dataset>/series/<key>.json` where the key hashes the dataset content hash, its assay
+configuration (C2), the series version, the minimum size and, for a table, the core and assay
+shown; any change is a new result. Predictions are not in the kept file: they are joined at each
+request. A residual is shown only when C5 allows it (same target, transform and units, an exact
+measurement); otherwise the prediction is shown on its own with the reason. Classification sets
+show the predicted class and each class's probability.
+
+What the panel does and does not say:
+
+- Acyclic molecules are the **empty-scaffold group**, labelled "no ring scaffold", counted like
+  any group, and never decomposed. Scaffolds with fewer compounds than the minimum are gathered
+  into "other small groups", marked "not a chemical series", with counts only.
+- Statistics are over activity-comparable members: exact measurements in one assay, one value per
+  compound (replicates take their median), each naming n. Bounds and missing values are counted
+  beside, never averaged. "Spread" is the interquartile range and the legend says so. An
+  undeclared assay shows counts and the declaration prompt; classification shows class counts and
+  the majority class; no target shows size and scaffold only.
+- "Best compound" appears only when a direction is recorded. The resolution has no direction
+  field; the one direction it fixes is the `pki` transform (higher is more potent), so only that
+  case has a best compound and every other says so.
+- Table cells are shaded by a single-hue sequential ramp (measurement; legend with units and
+  range) or by the Okabe-Ito palette with the class name always written (classification); a bound
+  is shown as a bound and not shaded; no target means no shading.
+
+Bounds: at most 200 series are listed (the rest are counted under `omitted`), at most 300
+compounds of one series are decomposed (the table says "only the first N of M"), and at most 600
+distinct substituents are drawn (the rest are text). `npm`-less browser check:
+`node tests/e2e/series_smoke.mjs` (needs `npm install`, `CHROME_BIN`).
+
 ## Preparing structures
 
 `Prepare` is backed by [quickprep](quickprep.md), the package beside this one
@@ -1040,6 +1084,29 @@ waiting; an identical request joins the job already running).
 | `POST /api/dataset/similarity/pairs` `{dataset_id, threshold, max_results}` | Every pair with similarity >= threshold: the kept answer (`cache: "hit"`, `result`) or a job. A different threshold is a different request. |
 | `GET /api/dataset/similarity/job?id=` | The job's progress; a finished pairs job carries its `result`. |
 | `POST /api/dataset/similarity/cancel` `{id}` | Stop a queued or running job; nothing is kept. |
+| `POST /api/dataset/similarity/molecule` `{dataset_id, row_id, k}` | One row's neighbours joined to the dataset's rows: for each structure its source rows (`members`: target, qualifier, `state` exact / censored / missing / none, `comparable`, and `why` when not), its drawing and label, and the kept predictions with their residual or the reason there is none. Needs the fingerprints (409 otherwise). Used by "Similar molecules". |
+
+### Similar molecules (molecule detail)
+
+`proteinviewer/neighbourhood.py` (pure) builds the `molecule` answer; the page is
+`app/js/features/similar.js` with its tested wording in `app/js/model/similar.js`. Selecting a
+ligand starts the dataset's fingerprint job if none is kept (a computing state with Cancel), then
+asks for ten neighbours. Rules, from the contracts in [sar-contracts.md](sar-contracts.md):
+
+- Every neighbour with a valid structure is listed, whatever its target state (C1). Neighbours
+  below a Tanimoto of `DISPLAY_THRESHOLD` (0.30) are not listed; if none reaches it the
+  unconditional nearest is shown alone, labelled; with no other structure the empty state says so.
+- A measurement is `comparable` only if it is exact and in the molecule's own assay (C2): with the
+  assay `undeclared` none is, with `single` every exact one is, with a column it needs the same
+  non-blank value as the molecule. The summary (n, mean, SD, range; or class counts and majority)
+  counts only those, several rows of one structure once (their median), and names the assay and
+  every exclusion; undeclared replaces it with the declaration prompt.
+- A prediction is shown under the model's own output label. Its residual is given only under C5
+  (`export.residual_unavailable` plus an exact measurement and a successful prediction); otherwise
+  it says "unavailable" and why. Classification shows the class and per-class probabilities.
+- A neighbour is opened by its row id (an ordinary rows request with a `row_id` filter), so it
+  opens whatever page and filter the table shows. The arrow keys step through the current page;
+  from a neighbour that is not on it they do nothing.
 
 The assay configuration of a dataset is read in one place, `proteinviewer.assay.assay_configuration(meta)`
 (`ViewerService.dataset_assay(dataset_id)` for a dataset id): `{kind: "column" | "single" |
@@ -1070,3 +1137,31 @@ difference is less than half the measured one or has the wrong sign. The wording
 not performance. The model's registry record keeps only the hash of its training dataset, not its structure
 keys, so `training_data` says it cannot be stated (it never says "held out"); a record that gains
 `training_structure_keys` is matched by canonical structure.
+
+## Chemical-space map
+
+`proteinviewer/space.py` keeps two separate answers beside the prepared fingerprints
+(`similarity/<fingerprint key>/space/`): the **layout** (`layout-<key>.json`: ligandbench's PCA, see
+[ligandbench.md](ligandbench.md#chemical-space-layout)) and, apart from it, the **colours**
+(`colour-<key>.json`). The layout key is a hash of the fingerprint key (dataset hash, assay
+configuration, fingerprint settings and versions), the seed, the fit bound and the layout's own
+versions; the colour key adds the layout, the mode and, for a prediction or residual, the prediction
+set (its key names the experiment and model checksum), its creation time and the model's target. A
+colouring carries its own scale and legend data, so switching model never reuses another model's
+colours or residual range. The map needs only the prepared fingerprints (409 until they are), not a
+pairwise job, so it works above the pairwise size limit.
+
+| Route | Answer |
+| --- | --- |
+| `POST /api/dataset/space` `{dataset_id, seed?, max_fit?}` | The layout (kept; `cache: "hit"` or `"miss"`): `status` `ok` or `degenerate` (with `message`), `x`/`y`/`row_id`/`row_ids`, `variance_explained`, `n_fitted`, `n_projected`, `sampled`, `seed`, `fitted_row_ids`. `max_fit` may lower the declared bound, never raise it. |
+| `POST /api/dataset/space/colour` `{dataset_id, layout, mode, prediction_set?}` | `mode` is `target`, `prediction` or `residual` (the last two name a set kept for the dataset). `state` is one letter per point (`v` value, `c` censored bound, `m` missing, `x` not comparable), `value`, `notes`, `scale` (`min`, `max`, `diverging`) computed from exact values only, `classes` for a classification, `n_points`, `caveat`. `available: false` with a `reason` for no target or a residual that is not comparable (C5). |
+| `POST /api/dataset/space/match` `{dataset_id, layout, filters}` | Which points hold a row the grid's filter keeps (`matched` point indices, or `all`); the page dims the rest and removes none. |
+
+Replicates of one structure are one point (C3): their exact values are aggregated to the median only
+within one declared assay; otherwise the point is `x`, not comparable, and says why. A bound never
+enters the scale. The page (`features/space.js`, logic in `model/space.js`) opens closed, so nothing
+is prepared for a map nobody looks at. Hover draws the structure and lists every molecule at an
+overlapping position; a click, or Enter on the keyboard-focused point (arrow keys), opens the row the
+grid's own card opens (a structure of several rows opens its lowest row id). The palettes are
+viridis (continuous), blue-white-orange (residual) and Okabe-Ito (classes). The browser check is
+`npm run e2e:space`.

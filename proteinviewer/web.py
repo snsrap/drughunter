@@ -63,9 +63,15 @@ from .schemas import (
     ProjectSaveRequest,
     ScoreQuery,
     ScoreRequest,
+    SeriesRequest,
+    SeriesRgroupsRequest,
     SimilarityJobQuery,
     SimilarityNeighboursRequest,
     SimilarityPairsRequest,
+    SimilarMoleculesRequest,
+    SpaceColourRequest,
+    SpaceLayoutRequest,
+    SpaceMatchRequest,
     SuperposeRequest,
     TrainingQuery,
     TrainingStartRequest,
@@ -189,6 +195,13 @@ class Api:
                 ExperimentHealthQuery.parse(r.query)
             ),
             ("POST", "/api/experiments/recover"): lambda r: s.recover_experiments(),
+            # Series: scaffold groups, statistics, R-group tables (series.py).
+            ("GET", "/api/dataset/series"): lambda r: s.dataset_series(
+                SeriesRequest.parse(r.query)
+            ),
+            ("POST", "/api/dataset/series/rgroups"): lambda r: s.dataset_series_rgroups(
+                SeriesRgroupsRequest.parse(r.body)
+            ),
             # Similarity: fingerprints, neighbours, threshold pairs (similarity.py).
             ("GET", "/api/dataset/similarity"): lambda r: s.similarity_status(
                 DatasetIdRequest.parse(r.query)
@@ -198,6 +211,9 @@ class Api:
             ),
             ("POST", "/api/dataset/similarity/neighbours"): lambda r: s.similarity_neighbours(
                 SimilarityNeighboursRequest.parse(r.body)
+            ),
+            ("POST", "/api/dataset/similarity/molecule"): lambda r: s.similarity_molecule(
+                SimilarMoleculesRequest.parse(r.body)
             ),
             ("POST", "/api/dataset/similarity/pairs"): lambda r: s.similarity_pairs(
                 SimilarityPairsRequest.parse(r.body)
@@ -221,6 +237,16 @@ class Api:
             ),
             ("GET", "/api/dataset/cliffs/models"): lambda r: s.cliffs_models(
                 CliffPairRequest.parse(r.query)
+            ),
+            # The chemical-space map: layout, colours, filter match (space.py).
+            ("POST", "/api/dataset/space"): lambda r: s.space_layout(
+                SpaceLayoutRequest.parse(r.body)
+            ),
+            ("POST", "/api/dataset/space/colour"): lambda r: s.space_colour(
+                SpaceColourRequest.parse(r.body)
+            ),
+            ("POST", "/api/dataset/space/match"): lambda r: s.space_match(
+                SpaceMatchRequest.parse(r.body)
             ),
         }
 

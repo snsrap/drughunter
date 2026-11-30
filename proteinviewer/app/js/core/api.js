@@ -126,3 +126,26 @@ export function cancelCliffCompare(id){ return post("/api/dataset/cliffs/compare
 export function cliffModels(datasetId, a, b){
   return request("/api/dataset/cliffs/models?dataset_id=" + encodeURIComponent(datasetId) + "&row_a=" + a + "&row_b=" + b);
 }
+
+/* The chemical-space map. Fingerprints are prepared once (a job, shared with the similarity service):
+   POST prepare answers {state: "done"} when they are kept, or a job to poll. Then the layout (kept by the
+   server), its colours (kept apart, one answer per mode and prediction set), and which points the
+   grid's filter keeps. */
+export function spaceLayout(datasetId){ return post("/api/dataset/space", {dataset_id: datasetId}); }
+export function spaceColour(body){ return post("/api/dataset/space/colour", body); }
+export function spaceMatch(body){ return post("/api/dataset/space/match", body); }
+
+/* Similar molecules: the dataset's fingerprints (prepared once, as a job the server owns) and one
+   row's neighbours with what was measured and predicted for them. */
+export function similarityStatus(id){ return request("/api/dataset/similarity?id=" + encodeURIComponent(id)); }
+export function similarityPrepare(id){ return post("/api/dataset/similarity/prepare", {dataset_id: id}); }
+export function similarityJob(id){ return request("/api/dataset/similarity/job?id=" + encodeURIComponent(id)); }
+export function similarityCancel(id){ return post("/api/dataset/similarity/cancel", {id}); }
+export function similarityMolecule(body){ return post("/api/dataset/similarity/molecule", body); }
+
+/* The series view: the dataset's scaffold groups with their statistics, and one series' R-group
+   table (with the kept predictions joined on). Both are computed by the server and kept. */
+export function datasetSeries(id, minSize){
+  return request("/api/dataset/series?id=" + encodeURIComponent(id) + "&min_size=" + encodeURIComponent(minSize));
+}
+export function datasetSeriesRgroups(body){ return post("/api/dataset/series/rgroups", body); }

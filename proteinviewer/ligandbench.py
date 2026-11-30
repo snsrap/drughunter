@@ -74,6 +74,7 @@ class Ligandbench:
             "featuriser": self.info.get("featuriser", ""),
             "explain": self.info.get("explain", ""),
             "similarity": self.info.get("similarity", ""),
+            "series": self.info.get("series", ""),
             "python": self.python or "",
         }
 
@@ -131,6 +132,19 @@ class Ligandbench:
         object, no per-row data.
         """
         return self._call(self._cmd("summarize", dataset_dir))
+
+    def series(self, dataset_dir: str, min_size: int) -> dict:
+        """Scaffold series of the resolved dataset in ``dataset_dir`` with their statistics."""
+        return self._call(self._cmd("series", dataset_dir, "--min-size", str(min_size)))
+
+    def rgroups(
+        self, dataset_dir: str, scaffold: str, min_size: int, assay: str | None = None
+    ) -> dict:
+        """The R-group table of the series whose scaffold is ``scaffold``."""
+        cmd = ["rgroups", dataset_dir, "--scaffold", scaffold, "--min-size", str(min_size)]
+        if assay is not None:
+            cmd += ["--assay", assay]
+        return self._call(self._cmd(*cmd))
 
     # -- training ----------------------------------------------------------
     def training_unavailable(self) -> str | None:
@@ -491,6 +505,37 @@ class Ligandbench:
             )
         except OSError as exc:
             raise ToolFailed("ligandbench could not be started: %s" % exc, self.name) from exc
+
+    # -- the chemical-space map ---------------------------------------------
+    def space_unavailable(self) -> str | None:
+        """Why this installation cannot lay out a fingerprint set, or None when it can."""
+        reason = self.similarity_unavailable()
+        if reason:
+            return reason
+        if "space" not in self.info:
+            return "this ligandbench cannot draw a chemical-space map (it predates it)"
+        return None
+
+    def space_versions(self) -> dict:
+        """What a layout is made under: the versions of ligandbench, RDKit and the layout
+        itself, its settings and its declared limits. Part of every layout's cache key.
+        """
+        info = self.info
+        return {
+            "ligandbench": info.get("version", ""),
+            "rdkit": info.get("rdkit", ""),
+            "space": info.get("space", ""),
+            "settings": info.get("space_settings", {}),
+            "limits": info.get("space_limits", {}),
+        }
+
+    def space(self, fingerprints: str, seed: int, max_fit: int) -> dict:
+        """The 2D layout of a prepared ``fingerprints.json`` (one short command)."""
+        return self._call(
+            self._cmd(
+                "space", fingerprints, "--seed", str(int(seed)), "--max-fit", str(int(max_fit))
+            )
+        )
 
     # -- plumbing ----------------------------------------------------------
     def _require(self) -> None:
