@@ -9,6 +9,7 @@
     fingerprints DIR --out OUT          ECFP4 and replicate aggregates for a resolved dataset
     neighbours FP --row-id N [--k K]    ranked top-k neighbours of rows of a fingerprint set
     pairs FP --threshold T              every pair of a fingerprint set with similarity >= T
+    space FP [--seed N] [--max-fit M]   a 2D PCA layout of a fingerprint set (the map)
     train DIR --out RUN --seed N --production-strategy S
                                         tune, evaluate and refit an XGBoost model into RUN
     predict RUN DIR --out OUT           apply a registered run's model to every row of a dataset
@@ -63,6 +64,9 @@ def cmd_info(a) -> int:
     from .features import FEATURISER_VERSION
     from .predict import RUN_SCHEMAS
     from .similarity import LIMITS, SETTINGS, SIMILARITY_VERSION
+    from .space import LIMITS as SPACE_LIMITS
+    from .space import SETTINGS as SPACE_SETTINGS
+    from .space import SPACE_VERSION
     from .summary import SUMMARY_VERSION
 
     try:
@@ -84,6 +88,9 @@ def cmd_info(a) -> int:
             "similarity": SIMILARITY_VERSION,
             "similarity_settings": SETTINGS,
             "similarity_limits": LIMITS,
+            "space": SPACE_VERSION,
+            "space_settings": SPACE_SETTINGS,
+            "space_limits": SPACE_LIMITS,
         }
     )
     return 0
@@ -454,6 +461,20 @@ def cmd_pairs(a) -> int:
     return 0
 
 
+def cmd_space(a) -> int:
+    """The two-dimensional layout of a prepared fingerprint set (the chemical-space map)."""
+    _rdkit()
+    from .space import DEFAULT_SEED, LIMITS, layout
+
+    try:
+        seed = DEFAULT_SEED if a.seed is None else int(a.seed)
+        max_fit = LIMITS["max_fit"] if a.max_fit is None else int(a.max_fit)
+    except ValueError:
+        raise BadInput("--seed and --max-fit must be whole numbers") from None
+    _out(layout(_read_json(Path(a.fingerprints)), seed=seed, max_fit=max_fit))
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="ligandbench", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="command", required=True)
@@ -495,6 +516,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--max-results", help="the most pairs returned (after ranking)")
     p.add_argument("--work-limit", help="the most pair comparisons examined")
     p.set_defaults(run=cmd_pairs)
+    p = sub.add_parser("space", help="a 2D layout (PCA) of a fingerprint set, for the map")
+    p.add_argument("fingerprints", help="a fingerprints.json")
+    p.add_argument("--seed", help="a whole number; chooses the sample above --max-fit (default 0)")
+    p.add_argument("--max-fit", help="the most structures the axes are fitted on")
+    p.set_defaults(run=cmd_space)
     p = sub.add_parser("train", help="tune, evaluate and refit an XGBoost QSAR model")
     p.add_argument(
         "dataset", help="a ready dataset's directory (source.csv, dataset.json, rows.json)"
