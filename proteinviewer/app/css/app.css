@@ -376,10 +376,10 @@ table.gt tbody tr:last-child td{border-bottom:0}
 /* The ligands are what the page is for: first, and as tall as the column, so the cards get what the
    panel's header, model bar and pager leave -- not a share of a fixed minimum. The summary, training
    and registry panels follow below it in the column's scroll. */
-.center > .mol.page{flex:none; order:-1; height:100%; min-height:420px}
+.center > .mol.page{flex:none; height:100%; min-height:420px}
 .center > .mol.page.closed{height:auto; min-height:0}
 @media (max-width:900px){
-  .center > .mol.page{order:0; height:auto; min-height:0}
+  .center > .mol.page{height:auto; min-height:0}
   .center:has(> #trn-panel){overflow-y:visible}
   .tgrid{grid-template-columns:minmax(0,1fr)}
 }

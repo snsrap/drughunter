@@ -62,6 +62,67 @@
       <div class="pdbq-msg" id="ds-prompt-msg" aria-live="polite"></div>
     </section>
 
+    <!-- The ligands of an uploaded dataset: a page of depictions at a time, sorted and
+         filtered by the server, with every original column behind a click. -->
+    <section class="gtab mol page" id="mtab" hidden aria-label="Ligand dataset">
+      <div class="hd">
+        <button class="btn tog" type="button" id="mol-tog" aria-expanded="true" aria-controls="mol-body"
+                aria-label="Collapse the ligand panel">&#9662;</button>
+        <span class="eyebrow">Ligands</span>
+        <span class="eyebrow" id="mol-n"></span>
+        <button class="lnk" type="button" id="mol-below">Summary, training and registry &darr;</button>
+        <span class="sp">
+          <button class="btn" type="button" id="mol-f-tog" aria-expanded="false" aria-controls="mol-filter">Filter</button>
+          <label class="chk">Sort
+            <select id="mol-sort-key" aria-label="Sort by"></select></label>
+          <button class="btn" type="button" id="mol-sort-dir" aria-label="Sort direction"></button>
+          <label class="chk">Per page
+            <select id="mol-size" aria-label="Cards per page"></select></label>
+        </span>
+      </div>
+      <!-- Apply a registered model to this dataset: the whole of it, however it is filtered, sorted or
+           paged. The result is a column of the table below. features/predict.js. -->
+      <div class="mpredict" id="pr-panel" hidden>
+        <form id="pr-form" novalidate>
+          <label class="fld"><span class="eyebrow">Registered model</span>
+            <select id="pr-model" aria-describedby="pr-reason pr-note"></select></label>
+          <button class="btn solid" type="submit" id="pr-go">Predict entire dataset</button>
+          <button class="btn" type="button" id="pr-cancel" hidden>Cancel</button>
+          <button class="btn" type="button" id="pr-refresh" aria-label="Reload the list of models">&#8635;</button>
+          <button class="info" type="button" id="pr-info" aria-expanded="false" aria-controls="pr-note"
+                  aria-label="What predicting the entire dataset means">i</button>
+          <button class="lnk" type="button" id="pr-sets-tog" aria-expanded="false" aria-controls="pr-sets" hidden></button>
+        </form>
+        <p class="pdbq-msg" id="pr-reason" aria-live="polite"></p>
+        <p class="snote" id="pr-note" hidden></p>
+        <div class="tstat" id="pr-status" aria-live="polite" aria-busy="false"></div>
+        <div id="pr-sets" hidden></div>
+        <p class="pdbq-msg" id="pr-notice" aria-live="polite"></p>
+      </div>
+      <div class="mfilter" id="mol-filter" hidden>
+        <select id="mol-f-key" aria-label="Filter column"></select>
+        <select id="mol-f-op" aria-label="Filter operator"></select>
+        <input type="text" id="mol-f-val" aria-label="Filter value" autocomplete="off" spellcheck="false">
+        <button class="btn" type="button" id="mol-f-add">Add filter</button>
+      </div>
+      <!-- Active filters stay in view when the filter row is closed. -->
+      <div class="chips mchips" id="mol-chips" hidden></div>
+      <div class="pdbq-msg" id="mol-msg" aria-live="polite"></div>
+      <div class="mbody" id="mol-body">
+        <div class="mscroll" id="mol-scroll">
+          <div class="mgrid" id="mol-grid" role="group" aria-label="Ligands on this page"></div>
+        </div>
+        <aside class="mdetail" id="mol-detail" hidden aria-label="Ligand detail"></aside>
+        <!-- The model's attributions for the selected ligand, on request. features/explain.js. -->
+        <aside class="mexplain" id="ex-panel" hidden aria-label="Why the model predicts this"></aside>
+      </div>
+      <div class="mpager">
+        <button class="btn" type="button" id="mol-prev">&larr; Previous</button>
+        <span class="mono" id="mol-range"></span>
+        <button class="btn" type="button" id="mol-next">Next &rarr;</button>
+      </div>
+    </section>
+
     <!-- What the dataset looks like, in numbers: counts and the populations they are of, the
          target's distribution, duplicates, scaffolds and missing cells. One request, drawn from
          bins and counts; it does not wait for, or need, the ligand panel below. features/summary.js. -->
@@ -133,66 +194,6 @@
       </div>
     </section>
 
-    <!-- The ligands of an uploaded dataset: a page of depictions at a time, sorted and
-         filtered by the server, with every original column behind a click. -->
-    <section class="gtab mol page" id="mtab" hidden aria-label="Ligand dataset">
-      <div class="hd">
-        <button class="btn tog" type="button" id="mol-tog" aria-expanded="true" aria-controls="mol-body"
-                aria-label="Collapse the ligand panel">&#9662;</button>
-        <span class="eyebrow">Ligands</span>
-        <span class="eyebrow" id="mol-n"></span>
-        <button class="lnk" type="button" id="mol-below">Summary, training and registry &darr;</button>
-        <span class="sp">
-          <button class="btn" type="button" id="mol-f-tog" aria-expanded="false" aria-controls="mol-filter">Filter</button>
-          <label class="chk">Sort
-            <select id="mol-sort-key" aria-label="Sort by"></select></label>
-          <button class="btn" type="button" id="mol-sort-dir" aria-label="Sort direction"></button>
-          <label class="chk">Per page
-            <select id="mol-size" aria-label="Cards per page"></select></label>
-        </span>
-      </div>
-      <!-- Apply a registered model to this dataset: the whole of it, however it is filtered, sorted or
-           paged. The result is a column of the table below. features/predict.js. -->
-      <div class="mpredict" id="pr-panel" hidden>
-        <form id="pr-form" novalidate>
-          <label class="fld"><span class="eyebrow">Registered model</span>
-            <select id="pr-model" aria-describedby="pr-reason pr-note"></select></label>
-          <button class="btn solid" type="submit" id="pr-go">Predict entire dataset</button>
-          <button class="btn" type="button" id="pr-cancel" hidden>Cancel</button>
-          <button class="btn" type="button" id="pr-refresh" aria-label="Reload the list of models">&#8635;</button>
-          <button class="info" type="button" id="pr-info" aria-expanded="false" aria-controls="pr-note"
-                  aria-label="What predicting the entire dataset means">i</button>
-          <button class="lnk" type="button" id="pr-sets-tog" aria-expanded="false" aria-controls="pr-sets" hidden></button>
-        </form>
-        <p class="pdbq-msg" id="pr-reason" aria-live="polite"></p>
-        <p class="snote" id="pr-note" hidden></p>
-        <div class="tstat" id="pr-status" aria-live="polite" aria-busy="false"></div>
-        <div id="pr-sets" hidden></div>
-        <p class="pdbq-msg" id="pr-notice" aria-live="polite"></p>
-      </div>
-      <div class="mfilter" id="mol-filter" hidden>
-        <select id="mol-f-key" aria-label="Filter column"></select>
-        <select id="mol-f-op" aria-label="Filter operator"></select>
-        <input type="text" id="mol-f-val" aria-label="Filter value" autocomplete="off" spellcheck="false">
-        <button class="btn" type="button" id="mol-f-add">Add filter</button>
-      </div>
-      <!-- Active filters stay in view when the filter row is closed. -->
-      <div class="chips mchips" id="mol-chips" hidden></div>
-      <div class="pdbq-msg" id="mol-msg" aria-live="polite"></div>
-      <div class="mbody" id="mol-body">
-        <div class="mscroll" id="mol-scroll">
-          <div class="mgrid" id="mol-grid" role="group" aria-label="Ligands on this page"></div>
-        </div>
-        <aside class="mdetail" id="mol-detail" hidden aria-label="Ligand detail"></aside>
-        <!-- The model's attributions for the selected ligand, on request. features/explain.js. -->
-        <aside class="mexplain" id="ex-panel" hidden aria-label="Why the model predicts this"></aside>
-      </div>
-      <div class="mpager">
-        <button class="btn" type="button" id="mol-prev">&larr; Previous</button>
-        <span class="mono" id="mol-range"></span>
-        <button class="btn" type="button" id="mol-next">Next &rarr;</button>
-      </div>
-    </section>
   </div>
 </main>
 </div>
