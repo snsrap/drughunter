@@ -284,6 +284,22 @@ the neighbour and pair queries refuse; fingerprints are still prepared) and 200,
 per pair query (about 14 s), which completes up to 20,000 structures and answers `incomplete`
 between 20,000 and 40,000. At most 5,000 pairs are returned per query (default 500).
 
+### Chemical-space layout
+
+`ligandbench space FP [--seed N] [--max-fit M]` (`ligandbench.space.layout`) lays a prepared
+fingerprint set out in two dimensions for the map. It reads the fingerprints and nothing pairwise, so
+it works above the pairwise size limit. The method is PCA of the centred ECFP4 bit vectors, exact and
+without a random start; each axis's sign is fixed (its largest loading is positive). Up to
+`max_fit` structures (10,000, `ligandbench info` reports it as `space_limits`) the axes are fitted on
+every structure. Above it they are fitted on a sample drawn with `random.Random(seed)` and the rest
+are projected onto them; the answer records the `seed`, `fitted_row_ids` (the lowest row id of each
+fitted structure), `n_fitted` and `n_projected`. With fewer than 3 structures, or a component with
+no variance, `status` is `degenerate`, there are no coordinates, and `message` says why. Otherwise
+`row_id`/`row_ids` (each structure's rows) are parallel to `x`/`y`, with `variance_explained` for
+the two axes. Bump `SPACE_VERSION` when an answer would change. Measured on one development laptop:
+2,000 structures 1 s; 10,000 to 50,000 structures (10,000 fitted) about 17 s, dominated by the
+2,048 x 2,048 eigendecomposition and covariance of the fitted set.
+
 ## Dataset summary
 
 `ligandbench summarize DIR` reads the `dataset.json` and `rows.json` that
