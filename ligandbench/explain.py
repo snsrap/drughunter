@@ -427,7 +427,7 @@ def explain(model, smiles: str, *, training_scaffolds: dict | None = None) -> Ex
             "kind": target.kind,
             **scale,
             "prediction": shown,
-            "tolerance": TOLERANCE,
+            "tolerance": max(c["tolerance"] for c in classes),  # per class: see each class
             "tolerance_rule": "absolute up to |margin| = 1, relative to |margin| beyond",
             "fragment_scheme": {k: v for k, v in partition.items() if k != "fragments"},
             "classes": classes,
