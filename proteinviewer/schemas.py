@@ -922,3 +922,27 @@ class SimilarityJobQuery:
         if not job_id:
             raise BadRequest("name the similarity job")
         return cls(job_id)
+
+
+@dataclass(frozen=True)
+class SimilarMoleculesRequest:
+    """``POST /api/dataset/similarity/molecule``: one row's nearest neighbours with what was
+    measured and predicted for them (needs the dataset's fingerprints, as neighbours does).
+    """
+
+    dataset_id: str
+    row_id: int
+    k: int
+
+    @classmethod
+    def parse(cls, p: Mapping[str, Any]) -> SimilarMoleculesRequest:
+        dataset_id = validate.text(p, "dataset_id")
+        if not dataset_id:
+            raise BadRequest("name the dataset")
+        if p.get("row_id") is None or p.get("row_id") == "":
+            raise BadRequest("name the row (row_id)")
+        return cls(
+            dataset_id,
+            validate.integer(p, "row_id", 0, lo=0),
+            validate.integer(p, "k", 10, lo=1, hi=100),
+        )
