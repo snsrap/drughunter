@@ -922,3 +922,49 @@ class SimilarityJobQuery:
         if not job_id:
             raise BadRequest("name the similarity job")
         return cls(job_id)
+
+
+@dataclass(frozen=True)
+class SeriesRequest:
+    """``GET /api/dataset/series?id=...&min_size=...``: the dataset's scaffold series."""
+
+    dataset_id: str
+    min_size: int
+
+    @classmethod
+    def parse(cls, p: Mapping[str, Any]) -> SeriesRequest:
+        dataset_id = validate.text(p, "dataset_id") or validate.text(p, "id")
+        if not dataset_id:
+            raise BadRequest("name the dataset")
+        return cls(dataset_id, _series_min_size(p))
+
+
+@dataclass(frozen=True)
+class SeriesRgroupsRequest:
+    """``POST /api/dataset/series/rgroups``: the R-group table of one series, named by its
+    scaffold as the series list gave it (never the empty scaffold: it has no core).
+    """
+
+    dataset_id: str
+    scaffold: str
+    min_size: int
+    assay: str | None
+
+    @classmethod
+    def parse(cls, p: Mapping[str, Any]) -> SeriesRgroupsRequest:
+        dataset_id = validate.text(p, "dataset_id") or validate.text(p, "id")
+        if not dataset_id:
+            raise BadRequest("name the dataset")
+        scaffold = validate.text(p, "scaffold")
+        if not scaffold.strip():
+            raise BadRequest("name the series by its scaffold; acyclic molecules have none")
+        if len(scaffold) > 2000:
+            raise BadRequest("the scaffold is too long")
+        assay = p.get("assay")
+        if assay is not None and not isinstance(assay, str):
+            raise BadRequest("assay must be a string")
+        return cls(dataset_id, scaffold, _series_min_size(p), assay or None)
+
+
+def _series_min_size(p: Mapping[str, Any]) -> int:
+    return validate.integer(p, "min_size", 3, lo=2, hi=1000)

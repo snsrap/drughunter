@@ -57,6 +57,8 @@ from .schemas import (
     ProjectSaveRequest,
     ScoreQuery,
     ScoreRequest,
+    SeriesRequest,
+    SeriesRgroupsRequest,
     SimilarityJobQuery,
     SimilarityNeighboursRequest,
     SimilarityPairsRequest,
@@ -64,6 +66,7 @@ from .schemas import (
     TrainingQuery,
     TrainingStartRequest,
 )
+from .series import SeriesCache, cache_key, prediction_columns
 
 __all__ = [
     "ViewerService",
@@ -325,6 +328,12 @@ class LigandTools(Protocol):
     def split(self, dataset_dir: str, strategy: str, seed: int) -> dict: ...
     def summarize(self, dataset_dir: str) -> dict: ...
 
+    def series(self, dataset_dir: str, min_size: int) -> dict: ...
+
+    def rgroups(
+        self, dataset_dir: str, scaffold: str, min_size: int, assay: str | None = None
+    ) -> dict: ...
+
     def training_unavailable(self) -> str | None: ...
 
     def start_training(
@@ -447,6 +456,7 @@ class ViewerService:
         # One summary at a time per dataset: the first request computes it and the
         # ones that arrived meanwhile read what it kept.
         self._summary_locks: dict[str, threading.Lock] = {}
+        self._series_locks: dict[str, threading.Lock] = {}
 
     def status(self) -> dict:
         """Which tools this server can run. Probing some of them starts an
@@ -868,6 +878,62 @@ class ViewerService:
                 summary = self.ligands.summarize(str(store.directory(req.dataset_id)))
                 store.put_summary(req.dataset_id, version, summary)
         return {"dataset_id": req.dataset_id, **summary}
+
+    # -- series: scaffold groups, statistics, R-group tables ---------------------
+    def dataset_series(self, req: SeriesRequest) -> dict:
+        """The dataset's scaffold series with their statistics (issue #34). Computed by
+        ligandbench, kept beside the dataset under a key of the dataset hash, its assay
+        configuration, the series version and the minimum size.
+        """
+        store = self._store()
+        meta = store.get(req.dataset_id)
+        version = str(self.ligands.describe().get("series", ""))
+        key = cache_key(meta, version, req.min_size)
+        result = self._series_cached(
+            store,
+            req.dataset_id,
+            key,
+            lambda: self.ligands.series(str(store.directory(req.dataset_id)), req.min_size),
+        )
+        return {"dataset_id": req.dataset_id, "cache_key": key, **result}
+
+    def dataset_series_rgroups(self, req: SeriesRgroupsRequest) -> dict:
+        """The R-group table of one series. The decomposition is kept like the series;
+        the predictions are joined on each request, as they may change.
+        """
+        store = self._store()
+        meta = store.get(req.dataset_id)
+        version = str(self.ligands.describe().get("series", ""))
+        key = cache_key(meta, version, req.min_size, req.scaffold, req.assay)
+        result = self._series_cached(
+            store,
+            req.dataset_id,
+            key,
+            lambda: self.ligands.rgroups(
+                str(store.directory(req.dataset_id)), req.scaffold, req.min_size, req.assay
+            ),
+        )
+        kept = [
+            s
+            for k in store.prediction_keys(req.dataset_id)
+            if (s := store.prediction(req.dataset_id, k))
+        ]
+        return {
+            "dataset_id": req.dataset_id,
+            "cache_key": key,
+            **result,
+            "predictions": prediction_columns(meta, kept, result["rows"]),
+        }
+
+    def _series_cached(self, store, dataset_id: str, key: str, compute) -> dict:
+        cache = SeriesCache(store)
+        with self._series_locks.setdefault(dataset_id, threading.Lock()):
+            result = cache.get(dataset_id, key)
+            cached = result is not None
+            if result is None:
+                result = compute()
+                cache.put(dataset_id, key, result)
+        return {**result, "cache": "hit" if cached else "miss"}
 
     # -- training ------------------------------------------------------------
     def _trainer(self) -> Trainer:
