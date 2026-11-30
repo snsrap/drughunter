@@ -9,6 +9,7 @@
 <!-- Absolute paths: this page is served at /ligands and at /ligands/<dataset id>. -->
 <link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/space.css">
 </head>
 <body>
 <div class="app">
@@ -122,6 +123,35 @@
         <button class="btn" type="button" id="mol-prev">&larr; Previous</button>
         <span class="mono" id="mol-range"></span>
         <button class="btn" type="button" id="mol-next">Next &rarr;</button>
+      </div>
+    </section>
+
+    <!-- The chemical-space map: every structurally eligible molecule as a point, laid out from the
+         prepared fingerprints (PCA) and linked to the grid above -- hover shows the structure, a click
+         opens the same row, the grid's filter dims points. Closed until opened: nothing is laid out for
+         a map nobody looks at. features/space.js. -->
+    <section class="gtab smap closed" id="map-panel" hidden aria-label="Chemical-space map">
+      <div class="hd">
+        <button class="btn tog" type="button" id="map-tog" aria-expanded="false" aria-controls="map-body"
+                aria-label="Expand the chemical-space map">&#9652;</button>
+        <span class="eyebrow">Chemical-space map</span>
+        <span class="eyebrow" id="map-n"></span>
+        <label class="sp">Colour by
+          <select id="map-colour" aria-label="Colour the map by"></select></label>
+      </div>
+      <div class="mapbody" id="map-body" hidden>
+        <div class="pdbq-msg" id="map-msg" aria-live="polite"></div>
+        <div class="mapcols">
+          <div class="mapwrap">
+            <canvas id="map-canvas" tabindex="0" role="img" hidden
+                    aria-label="Chemical-space map. Use the arrow keys to move between molecules and Enter to open one."></canvas>
+            <div class="maptip" id="map-tip" hidden></div>
+          </div>
+          <div class="maplegend" id="map-legend"></div>
+        </div>
+        <p class="snote" id="map-axes"></p>
+        <p class="snote" id="map-fit"></p>
+        <div class="sronly" id="map-live" aria-live="polite"></div>
       </div>
     </section>
 
