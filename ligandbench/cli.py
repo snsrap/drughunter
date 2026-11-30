@@ -6,6 +6,9 @@
     depict  REQUEST                     SVGs for the SMILES a JSON file lists
     split   DIR --strategy S --seed N   five repeated holdouts of a resolved dataset
     summarize DIR                       the dashboard's numbers for a resolved dataset in DIR
+    fingerprints DIR --out OUT          ECFP4 and replicate aggregates for a resolved dataset
+    neighbours FP --row-id N [--k K]    ranked top-k neighbours of rows of a fingerprint set
+    pairs FP --threshold T              every pair of a fingerprint set with similarity >= T
     train DIR --out RUN --seed N --production-strategy S
                                         tune, evaluate and refit an XGBoost model into RUN
     predict RUN DIR --out OUT           apply a registered run's model to every row of a dataset
@@ -59,6 +62,7 @@ def cmd_info(a) -> int:
     from .explain import EXPLAIN_VERSION
     from .features import FEATURISER_VERSION
     from .predict import RUN_SCHEMAS
+    from .similarity import LIMITS, SETTINGS, SIMILARITY_VERSION
     from .summary import SUMMARY_VERSION
 
     try:
@@ -77,6 +81,9 @@ def cmd_info(a) -> int:
             "featuriser": FEATURISER_VERSION,
             "predicts": list(RUN_SCHEMAS),
             "explain": EXPLAIN_VERSION,
+            "similarity": SIMILARITY_VERSION,
+            "similarity_settings": SETTINGS,
+            "similarity_limits": LIMITS,
         }
     )
     return 0
@@ -379,6 +386,74 @@ def cmd_explain(a) -> int:
     return 0
 
 
+EXAMPLES_SKIPPED = 20
+
+
+def cmd_fingerprints(a) -> int:
+    """Prepare the fingerprints of the dataset ``resolve`` wrote into DIR, writing
+    ``fingerprints.json`` into the existing directory ``--out``.
+    """
+    _rdkit()
+    from .similarity import prepare
+    from .split import canonical_json
+
+    base = Path(a.dataset)
+    meta, rows = _read_json(base / "dataset.json"), _read_json(base / "rows.json").get("rows")
+    if not isinstance(rows, list):
+        raise BadInput("%s has no list of rows" % (base / "rows.json"))
+    out = Path(a.out)
+    if not out.is_dir():
+        raise BadInput("--out %s must be an existing directory" % out)
+    result = prepare(meta, rows)
+    _write_atomic(out / "fingerprints.json", canonical_json(result))
+    _out(
+        {k: v for k, v in result.items() if k not in ("structures", "skipped")}
+        | {
+            "status": "completed",
+            "n_skipped": len(result["skipped"]),
+            "skipped_examples": result["skipped"][:EXAMPLES_SKIPPED],
+        }
+    )
+    return 0
+
+
+def _fingerprint_set(path: str):
+    from .similarity import Set
+
+    return Set(_read_json(Path(path)))
+
+
+def cmd_neighbours(a) -> int:
+    _rdkit()
+    from .similarity import DEFAULT_K, neighbours
+
+    try:
+        ids = [int(x) for x in a.row_id]
+        k = DEFAULT_K if a.k is None else int(a.k)
+    except ValueError:
+        raise BadInput("--row-id and --k must be whole numbers") from None
+    if not ids:
+        raise BadInput("name at least one --row-id")
+    _out(neighbours(_fingerprint_set(a.fingerprints), ids, k))
+    return 0
+
+
+def cmd_pairs(a) -> int:
+    _rdkit()
+    from .similarity import pairs
+
+    try:
+        threshold = float(a.threshold)
+        max_results = None if a.max_results is None else int(a.max_results)
+        work = None if a.work_limit is None else int(a.work_limit)
+    except ValueError:
+        raise BadInput("--threshold must be a number; the limits whole numbers") from None
+    _out(
+        pairs(_fingerprint_set(a.fingerprints), threshold, max_results=max_results, work_limit=work)
+    )
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="ligandbench", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="command", required=True)
@@ -405,6 +480,21 @@ def parser() -> argparse.ArgumentParser:
     p = sub.add_parser("summarize", help="the dashboard's statistics for a resolved dataset")
     p.add_argument("directory", help="the directory resolve wrote dataset.json and rows.json into")
     p.set_defaults(run=cmd_summarize)
+    p = sub.add_parser("fingerprints", help="ECFP4 fingerprints of a resolved dataset")
+    p.add_argument("dataset", help="the directory resolve wrote dataset.json and rows.json into")
+    p.add_argument("--out", required=True, help="an existing directory for fingerprints.json")
+    p.set_defaults(run=cmd_fingerprints)
+    p = sub.add_parser("neighbours", help="ranked top-k neighbours of rows in a fingerprint set")
+    p.add_argument("fingerprints", help="a fingerprints.json")
+    p.add_argument("--row-id", action="append", default=[], help="a row id; repeat for several")
+    p.add_argument("--k", help="how many neighbours (default 10)")
+    p.set_defaults(run=cmd_neighbours)
+    p = sub.add_parser("pairs", help="every pair of a fingerprint set at or above a similarity")
+    p.add_argument("fingerprints", help="a fingerprints.json")
+    p.add_argument("--threshold", required=True, help="a Tanimoto similarity from 0 to 1")
+    p.add_argument("--max-results", help="the most pairs returned (after ranking)")
+    p.add_argument("--work-limit", help="the most pair comparisons examined")
+    p.set_defaults(run=cmd_pairs)
     p = sub.add_parser("train", help="tune, evaluate and refit an XGBoost QSAR model")
     p.add_argument(
         "dataset", help="a ready dataset's directory (source.csv, dataset.json, rows.json)"
