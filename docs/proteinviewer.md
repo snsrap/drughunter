@@ -1040,6 +1040,29 @@ waiting; an identical request joins the job already running).
 | `POST /api/dataset/similarity/pairs` `{dataset_id, threshold, max_results}` | Every pair with similarity >= threshold: the kept answer (`cache: "hit"`, `result`) or a job. A different threshold is a different request. |
 | `GET /api/dataset/similarity/job?id=` | The job's progress; a finished pairs job carries its `result`. |
 | `POST /api/dataset/similarity/cancel` `{id}` | Stop a queued or running job; nothing is kept. |
+| `POST /api/dataset/similarity/molecule` `{dataset_id, row_id, k}` | One row's neighbours joined to the dataset's rows: for each structure its source rows (`members`: target, qualifier, `state` exact / censored / missing / none, `comparable`, and `why` when not), its drawing and label, and the kept predictions with their residual or the reason there is none. Needs the fingerprints (409 otherwise). Used by "Similar molecules". |
+
+### Similar molecules (molecule detail)
+
+`proteinviewer/neighbourhood.py` (pure) builds the `molecule` answer; the page is
+`app/js/features/similar.js` with its tested wording in `app/js/model/similar.js`. Selecting a
+ligand starts the dataset's fingerprint job if none is kept (a computing state with Cancel), then
+asks for ten neighbours. Rules, from the contracts in [sar-contracts.md](sar-contracts.md):
+
+- Every neighbour with a valid structure is listed, whatever its target state (C1). Neighbours
+  below a Tanimoto of `DISPLAY_THRESHOLD` (0.30) are not listed; if none reaches it the
+  unconditional nearest is shown alone, labelled; with no other structure the empty state says so.
+- A measurement is `comparable` only if it is exact and in the molecule's own assay (C2): with the
+  assay `undeclared` none is, with `single` every exact one is, with a column it needs the same
+  non-blank value as the molecule. The summary (n, mean, SD, range; or class counts and majority)
+  counts only those, several rows of one structure once (their median), and names the assay and
+  every exclusion; undeclared replaces it with the declaration prompt.
+- A prediction is shown under the model's own output label. Its residual is given only under C5
+  (`export.residual_unavailable` plus an exact measurement and a successful prediction); otherwise
+  it says "unavailable" and why. Classification shows the class and per-class probabilities.
+- A neighbour is opened by its row id (an ordinary rows request with a `row_id` filter), so it
+  opens whatever page and filter the table shows. The arrow keys step through the current page;
+  from a neighbour that is not on it they do nothing.
 
 The assay configuration of a dataset is read in one place, `proteinviewer.assay.assay_configuration(meta)`
 (`ViewerService.dataset_assay(dataset_id)` for a dataset id): `{kind: "column" | "single" |
