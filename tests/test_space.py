@@ -338,8 +338,35 @@ def test_classification_and_no_target(tmp_path):
     assert c["kind"] == "classification" and c["classes"] == ["a", "b"] and c["scale"] is None
     assert c["state"][index_of(lay, 0)] == "v" and c["value"][index_of(lay, 0)] == 0
     assert c["value"][index_of(lay, 1)] == 1 and c["state"][index_of(lay, 3)] == "m"
-    res = cls.colour(lay, "target")  # no residual for a class, whatever the model
-    assert res["available"]
+    rows = cls.store.rows(cls.id)
+    exp = {
+        "id": "c" * 8 + "-0000-0000-0000-000000000000",
+        "name": "cls model",
+        "checksum": "d" * 64,
+    }
+    kept = build_set(
+        key=set_key(exp["id"], exp["checksum"]),
+        dataset={"dataset_id": cls.id, "content_hash": cls.meta["content_hash"]},
+        experiment=exp,
+        result={
+            "rows": [
+                {
+                    "row_id": r["row_id"],
+                    "predicted_class": "b",
+                    "probabilities": {"a": 0.2, "b": 0.8},
+                }
+                for r in rows
+            ],
+            "target": {"kind": "binary", "classes": ["a", "b"]},
+        },
+        rows=rows,
+    )
+    cls.store.put_prediction(cls.id, kept["key"], kept)
+    pred = cls.colour(lay, "prediction", kept["key"])
+    assert pred["kind"] == "classification" and pred["classes"] == ["a", "b"]
+    assert set(pred["value"]) == {1} and pred["model"]["name"] == "cls model"
+    res = cls.colour(lay, "residual", kept["key"])  # a class is not subtracted
+    assert res["available"] is False and "not subtracted" in res["reason"]
 
     plain = Rig(
         tmp_path / "plain",

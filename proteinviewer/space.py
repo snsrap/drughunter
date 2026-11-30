@@ -38,6 +38,8 @@ from .errors import BadRequest, Conflict, NotFound, ToolUnavailable
 __all__ = ["SpaceMap", "layout_key", "colour_key"]
 
 COLOUR_VERSION = "1"
+#: The production model is refitted on every eligible row of its training data (C5).
+HELD_OUT = "Predictions are not held-out unless the model's training data excludes the molecule."
 MODES = ("target", "prediction", "residual")
 #: The states of a point's colour: a value, a censored bound, no value, not comparable.
 VALUE, CENSORED, MISSING, UNAVAILABLE = "v", "c", "m", "x"
@@ -310,7 +312,7 @@ class SpaceMap:
             measured,
             units=punits,
             label="prediction − measurement (%s)" % (punits or "no units"),
-            caveat=_caveat(assay, groups),
+            caveat=(_caveat(assay, groups) + " " + HELD_OUT).strip(),
             model=model,
         )
 
