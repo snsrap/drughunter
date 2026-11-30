@@ -393,6 +393,40 @@ assert so: `n_rows`, `n_parse_failures`, `n_training_eligible`, `exclusions`,
   number was meant) is *not* missing: it is filled, and is judged where it
   matters, as an `invalid_target` exclusion if it is the target.
 
+## Series
+
+`ligandbench.series` (commands `series DIR [--min-size N]` and `rgroups DIR --scaffold S
+[--min-size N] [--assay A]`) groups a resolved dataset's molecules by `scaffold.murcko_scaffold`
+(policy `murcko-v1`) and decomposes one series with RDKit's `rdRGroupDecomposition`. `info`
+reports `series` (the version, part of every kept result's key) and `series_limits`.
+
+- Structural eligibility (C1): every valid structure is in some group, whatever its target.
+  A compound is one canonical structure (C3); `n_compounds` and `n_rows` are both given. A series
+  is a scaffold with at least `min_size` compounds (default 3, at least 2). Scaffolds below it are
+  one container, `other`, with counts and its largest scaffolds listed and no statistics. The empty
+  scaffold is its own group (`empty_scaffold`), `decomposable: false`.
+- `reconcile` repeats the dashboard's scaffold numbers (`n_distinct`, `largest_group_size`,
+  `acyclic_rows`, `n_unscaffolded`, `n_structures`); the tests assert they equal `summarize`'s.
+- Statistics (C1/C2) per group and assay: `n` exact compounds (a compound's value is the median
+  of its exact replicates in that assay), `min`, `q1`, `median`, `q3`, `max`, `iqr` (inclusive
+  quartiles), `n_censored` and `n_missing` as compounds. `best` only when the target's direction
+  is known: the resolution records none, and the `pki` transform is the one implying it
+  (`target_direction`). Classification: class counts, `majority` (or `majority_tie`),
+  `n_conflicting` for replicates whose labels disagree. No target: `state: "no_target"`.
+  Undeclared assay: `state: "assay_undeclared"` with the reason. Blank-assay compounds are counted
+  in `n_unassigned`.
+- `rgroups` answers one row per compound (`cells` R1..Rn as SMILES with attachment labels, `"H"`
+  for no substituent, `null` for none), its `measurement` (exact median with n and range, a bound
+  with its qualifier, a class, or missing), the `undecomposed` molecules with the reason, and
+  drawings of the distinct substituents. It refuses (exit 2) the empty scaffold, a scaffold no
+  compound has, and a group smaller than the minimum or than three compounds.
+- Limits: 200 series listed (`omitted` counts the rest), 300 compounds decomposed (`bounded` and
+  `bound_note` say so), 600 substituents drawn. Measured on one core of the development laptop
+  (random substituted benzenes and pyridines, 5,000 distinct structures, one series of 2,536 with
+  three attachment points): grouping 0.8 s; decomposition 29 to 38 ms per compound (50 compounds
+  1.7 s, 100 in 3.6 s, 200 in 7.7 s, 500 in 14.3 s; the bound is 300, about 10 s, so that opening
+  a series stays an interactive wait).
+
 ## Features
 
 `ligandbench.features` turns a structure identity (a row's `smiles`) into the

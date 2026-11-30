@@ -46,6 +46,8 @@ ALLOWED = {
     # The map: layouts and colours kept beside the fingerprints; reads rows and predictions,
     # knows no molecule.
     "space": {"errors", "assay", "export"},
+    # Series view: cache keys and files, and kept predictions joined to a table.
+    "series": {"assay", "export"},
     "buffer": {"errors"},
     "project": {"errors"},
     "dataset": {"errors"},
@@ -54,9 +56,12 @@ ALLOWED = {
     "rowquery": {"errors"},
     # Pure: rows, sets and metadata in, CSV bytes and a sidecar out.
     "export": {"assay"},
+    # Pure: neighbour entries, rows and kept predictions in, the molecule detail's view out.
+    "neighbourhood": {"assay", "export"},
     "schemas": {"errors", "validate"},
     # The service sees tools only through its own protocols.
-    "service": STORES | {"errors", "schemas", "pockets", "rowquery", "export", "assay"},
+    "service": STORES
+    | {"errors", "schemas", "pockets", "rowquery", "export", "assay", "neighbourhood", "series"},
     "web": {"errors", "schemas", "service", "export"},
     "server": SHARED
     | ADAPTERS

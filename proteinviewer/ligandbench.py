@@ -74,6 +74,7 @@ class Ligandbench:
             "featuriser": self.info.get("featuriser", ""),
             "explain": self.info.get("explain", ""),
             "similarity": self.info.get("similarity", ""),
+            "series": self.info.get("series", ""),
             "python": self.python or "",
         }
 
@@ -131,6 +132,19 @@ class Ligandbench:
         object, no per-row data.
         """
         return self._call(self._cmd("summarize", dataset_dir))
+
+    def series(self, dataset_dir: str, min_size: int) -> dict:
+        """Scaffold series of the resolved dataset in ``dataset_dir`` with their statistics."""
+        return self._call(self._cmd("series", dataset_dir, "--min-size", str(min_size)))
+
+    def rgroups(
+        self, dataset_dir: str, scaffold: str, min_size: int, assay: str | None = None
+    ) -> dict:
+        """The R-group table of the series whose scaffold is ``scaffold``."""
+        cmd = ["rgroups", dataset_dir, "--scaffold", scaffold, "--min-size", str(min_size)]
+        if assay is not None:
+            cmd += ["--assay", assay]
+        return self._call(self._cmd(*cmd))
 
     # -- training ----------------------------------------------------------
     def training_unavailable(self) -> str | None:
